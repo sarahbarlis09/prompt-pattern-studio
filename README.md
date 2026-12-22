@@ -14,7 +14,7 @@ You can copy prompts without a key. You need your own API key only to run them o
 
 ## Your API key
 
-- The page has no server. Your key goes from your browser straight to Groq or OpenRouter, and the page is blocked from connecting anywhere else.
+- The page has no server. Your key goes from your browser straight to Groq or OpenRouter, and the page's code is blocked from sending data anywhere else. The only other thing it loads is its font, from Google Fonts.
 - Your key is forgotten when you close the tab, unless you tick "Remember my keys on this computer". Then it is stored, unencrypted, in that browser. Do not tick it on a shared computer.
 - Never put a key in these files or in an issue.
 
