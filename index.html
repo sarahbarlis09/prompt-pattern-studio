@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Prompt pattern studio</title>
+<meta name="claude:search" content="A prompt generator that looks like a search engine homepage: one bar in the middle of an empty page. You type what you want an AI to do and it lists ready-to-copy prompts, one per prompting technique, best fit first, each with a reason and short notes. Covers zero-shot, one-shot, two-shot, few-shot, Chain-of-Thought, Tree-of-Thought, ReAct, meta-prompting and more. Also known as a prompt builder or prompt finder.">
+<meta name="description" content="Type what you want an AI to do and get ready-to-use prompts, one per prompting technique, best fit first.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Spline+Sans:wght@400;500;600&family=Spline+Sans+Mono&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="home">
+<button type="button" id="modelbtn" hidden></button>
+<form id="search" role="search" autocomplete="off">
+  <h1><button type="button" id="logo">Prompt pattern studio</button></h1>
+  <div class="pill">
+    <textarea id="q" rows="1" aria-label="What do you want AI to do?" placeholder="What do you want AI to do?" enterkeyhint="search"></textarea>
+    <button type="submit" id="go" aria-label="Get prompts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"/></svg></button>
+  </div>
+  <div class="under"><button type="submit">Get prompts</button><button type="button" id="example">Try an example</button></div>
+</form>
+
+<main id="results" hidden>
+  <p class="line"><label for="type">Prompts to</label> <select id="type"></select> <button type="button" class="link" id="more-details" aria-expanded="false" aria-controls="details">Add details</button></p>
+  <div id="details" hidden></div>
+  <p id="say" role="status"></p>
+  <div id="list"></div>
+  <button type="button" id="all"></button>
+</main>
+
+<dialog id="keys" aria-labelledby="keys-h">
+  <h2 id="keys-h">Models</h2>
+  <p>Paste a key from either provider, then pick any of its models.</p>
+  <div id="pick" hidden><label for="model">Model to use</label><select id="model"></select></div>
+  <div id="slots"></div>
+  <label class="tick"><input type="checkbox" id="remember"> Remember my keys on this computer</label>
+  <p class="fine">Your keys go only to Groq and OpenRouter. Unless you tick the box, they are forgotten when you close this tab. Do not tick it on a shared computer.</p>
+  <button type="button" id="done">Done</button>
+</dialog>
+
+<script src="data.js"></script>
+<script src="engine.js"></script>
+<script src="models.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
