@@ -48,7 +48,7 @@ header::before,header::after{content:"";position:absolute;bottom:0;left:0;right:
 body:not(.home) header{margin:0;padding:0 48px;background:#060a16}
 body:not(.home) header::after{right:auto;width:220px;height:2px;background:linear-gradient(90deg,transparent,#38b6ff,transparent);animation:glint 16s ease-in-out infinite alternate}
 @keyframes glint{from{transform:translateX(10vw)}to{transform:translateX(calc(90vw - 220px))}}
-#logo{display:flex;align-items:center;gap:clamp(10px,1.7vw,28px);background:none;border:0;padding:0;font-size:clamp(17px,1.35vw,22px);font-weight:500;text-align:left}
+#logo{display:flex;align-items:center;background:none;border:0;padding:0}
 #logo img{width:clamp(32px,2.9vw,48px)}
 .home #logo{cursor:default}
 #modelbtn{display:flex;align-items:center;gap:calc(10*var(--u));min-height:calc(48*var(--u));max-width:min(46vw,340px);border-color:#39415f;border-radius:24px;background:#10162a;font-size:max(13px,calc(16*var(--u)));font-weight:500}
@@ -199,8 +199,7 @@ dialog .msg .link{padding:2px 0;min-height:32px;margin-right:8px}
 @media(min-width:1331px){body:not(.home) .ghost{opacity:.2}}
 @media(max-width:560px){
  header,body:not(.home) header{margin:0;padding:0 16px}
- #logo{font-size:16px;line-height:1.2}
- #modelbtn{flex:none;padding:6px 12px;gap:6px;font-size:14px}
+ #modelbtn{flex:none;max-width:70vw;padding:6px 12px;gap:6px;font-size:14px}
  .chip{display:none}
  .tag{letter-spacing:.02em}
  .bulb,body:not(.home) .bulb{display:none}
