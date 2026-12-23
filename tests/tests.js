@@ -29,7 +29,7 @@ function checkPrompts() {
     // "Working" must name what the technique writes down, so that nobody has to guess where the paths, steps or drafts belong.
     const own = WORKING[t.id]?.(c)[0], working = (text.match(/^(?:After I have answered: )?Working: .*$/m) || [])[0];
     if (own && !working?.includes(own)) say('does not say what belongs in "Working"');
-    if (/kept short/.test(text) || (working && !own && t.id !== 'meta')) say('an unclear or unneeded "Working" part');
+    if (/kept short/.test(text) || (working && !own && !['meta', 'template'].includes(t.id))) say('an unclear or unneeded "Working" part');
     if (t.id === 'tot' && (['decide', 'plan'].includes(type) ? !/cost, effort, risk/.test(text) : ['math', 'debug', 'analyze', 'write', 'edit', 'teach'].includes(type) && /cost, effort, risk/.test(text))) say('paths scored on cost and effort where that does not fit, or the other way round');
     if (t.id === 'tot' && /from the best path/.test(text) === ['decide', 'ideas'].includes(type)) say('does not say which path the answer comes from');
     if ((text.match(/^Output format:/gm) || []).length > (prompts.length > 1 || t.id === 'meta' ? 4 : 1)) say('more than one output instruction');
@@ -53,8 +53,8 @@ const DEFINITION = {
   contrast: { has: [/^Good example$/m, /^Answer: /m, /^Bad example$/m, /^Answer: /m, /^Why it is bad: /m], no: /^(?:Requirements|Method|Output format)/m },
   detail: { has: [/^Requirements:/m, /^Method:/m, /^Output format:/m] },
   role: { has: [/^You are an? .+\. .+/, /^Task:/m], no: /^Method:/m },
-  template: { has: [/Fill in this template/, /^### /m, /^\[.+\]$/m], no: /^Method:/m },
-  schema: { has: [/only valid JSON/, /": /], no: /^Method:/m },
+  template: { has: [/Fill in this template/, /^[A-Z][^:\n]+: \(.+\)$/m, /^[A-Z][^:\n]+: \(.+\)$/m], no: /^Method:|^###/m },
+  schema: { has: [/only valid JSON/, /": /], no: /^Method:|string \||\/\/ /m },
   clarify: { has: [/ask me up to five questions/, /wait for my reply/, /Do the task with my answers/, /First reply: only your questions/] },
   ground: { has: [/^\[START/m, /Use only the/, /Copy the passages/, /using only these passages/] },
   cot: { has: [/one step at a time/, /show the working/, /answer only after the last step/, /^Working: /m, /^Answer: /m] },
@@ -84,6 +84,7 @@ function checkTypes() {
     for (const re of D.has || []) { const m = text.slice(at).match(re); if (!m) { say(`${re} is missing or in the wrong place`); break; } at += m.index + m[0].length; }
     if (D.no?.test(text)) say('has a part that does not belong to this type');
     if (prompts.length !== (D.prompts || 1)) say(`has ${prompts.length} prompts`);
+    if (t.id === 'schema') { try { const shape = text.slice(text.indexOf('Output format:')); JSON.parse(shape.slice(shape.search(/^[[{]/m))); } catch { say('shows a shape that is not valid JSON'); } }
     if (D.examples) {
       const shown = (text.match(/^Example(?: \d)?$/gm) || []).length;
       if (shown !== D.examples || (text.match(/^Answer: \{\{/gm) || []).length !== D.examples) say(`shows ${shown} examples`);
@@ -92,7 +93,7 @@ function checkTypes() {
     }
     for (const [id, re] of Object.entries(SIGN)) if (id !== t.id && !(id === 'examples' && ['one', 'two', 'few', 'contrast'].includes(t.id)) && !(id === 'cot' && t.id === 'sc') && re.test(text)) say(`also uses ${id}`);
     if (!['detail', 'chain', 'meta'].includes(t.id) && TYPES[type].do.some(d => text.includes(d))) say('has the general steps mixed in');
-    if (/^(?:Example|Good example)/m.test(text) && /shows? [^.]*\. Do not copy/.test(text) === false) say('examples are not described as examples');
+    if (/^(?:Example(?: \d)?|Good example)$/m.test(text) && /shows? [^.]*\. Do not copy/.test(text) === false) say('examples are not described as examples');
   }
   return { built: n, bad: [...new Set(bad)] };
 }

@@ -42,6 +42,20 @@ async function checkPage() {
   if ($('[data-hit="zero"] pre').textContent !== 'Write a post with three parts: intro, story, ending') bad.push('an ordinary colon was read as pasted text');
   done.pasted = `${runs} types run`;
 
+  // Gaps are written [like this], on the cards, in the open prompts and in what is copied. The visitor's own brackets stay as typed.
+  let copied = '', cards = 0; Object.defineProperty(w.navigator, 'clipboard', { configurable: true, value: { writeText: async t => { copied = t; } } });
+  for (const typed of ['Sort these comments', 'Improve this prompt', 'Write a haiku about snow']) {
+    type(typed); if ($('#all').textContent.startsWith('Show all')) $('#all').click(); if (/[{]{2}/.test($('#results').innerText)) bad.push(`${typed}: curly brackets on a card`);
+    for (const t of TECH) {
+      const card = await open(t.id), text = card.querySelector('.full').innerText; copied = ''; card.querySelector('.copy').click(); await wait(0); cards++;
+      if (/[{]{2}|[}]{2}/.test(text + copied)) bad.push(`${t.n}, ${typed}: curly brackets`);
+      if (!copied || ![...card.querySelectorAll('pre')].every(p => copied.includes(p.textContent))) bad.push(`${t.n}, ${typed}: the copy differs from what is shown`);
+      if (['one', 'two', 'few', 'contrast'].includes(t.id) && !/\[(?:good )?example/.test(copied)) bad.push(`${t.n}: the gaps for examples are not shown`);
+    }
+  }
+  type('Improve this prompt: Write a letter to {{customer}} about their late order'); { const card = await open('detail'); card.querySelector('.copy').click(); await wait(0); if (!copied.includes('to {{customer}} about')) bad.push("changes brackets in the visitor's own text"); }
+  done.gaps = `${cards} open cards`;
+
   // 3. "Tailor to my task": the stand-in model keeps or loses each protection. A bad rewrite must not replace the original.
   const mark = /^\[(START|END) ([\w-]+)\]$/m, cases = [
     ['kept everything', t => t.replace('Requirements:', 'Requirements for this email:') + '\n- One more line.', true],

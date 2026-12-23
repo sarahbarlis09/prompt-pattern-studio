@@ -83,18 +83,17 @@ const reasonFor = r => (r.score >= 38 ? r.up[0] || r.down[0] : r.down[0] || r.up
 
 const key = s => clean(s).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 40);
 
+// The JSON shape as plain, valid JSON: each value says in words what belongs there.
 function schemaFor(S, c, notes) {
   let shape;
   if (c.type === 'classify') {
-    const labels = linesOf(S.f.labels).map(l => l.split(/[:–—]/)[0].trim()).filter(Boolean);
-    const list = labels.length ? [...labels, 'unsure'].map(l => JSON.stringify(l)).join(' | ') : '"{{label A}}" | "{{label B}}" | "unsure"';
-    shape = `[\n  {\n    "item": string,          // short copy of the item\n    "reason": string,        // ten words or fewer, written before the label\n    "label": ${list},\n    "confidence": "high" | "medium" | "low"\n  }\n]`;
+    const labels = linesOf(S.f.labels).map(l => l.split(/[:–—]/)[0].trim()).filter(Boolean), list = labels.length ? labels : ['{{first label}}', '{{second label}}'];
+    shape = [{ item: 'short copy of the item', reason: 'ten words or fewer', label: `${list.join(', ')} or unsure`, confidence: 'high, medium or low' }];
   } else if (c.type === 'extract') {
     const fields = clean(S.f.fields).split(/[,\n;]+/).map(key).filter(Boolean);
-    const list = fields.length ? fields : ['{{field_1}}', '{{field_2}}'];
-    shape = `{\n  "records": [\n    {\n${list.map(f => `      "${f}": string | number | null`).join(',\n')}\n    }\n  ],\n  "problems": string[]       // unclear or conflicting values\n}`;
-  } else shape = `{\n${c.T.tmpl.map(([h, d]) => `  "${key(h)}": string | array  // ${d}`).join('\n')}\n}`;
-  return notes ? `{\n  "working": string,         // comes first: your notes from the method, including ${notes}\n  "result": ${shape.replace(/\n/g, '\n  ')}\n}` : shape;
+    shape = { records: [Object.fromEntries((fields.length ? fields : ['{{first field}}', '{{second field}}']).map(f => [f, 'the exact value, or null']))], problems: ['unclear or conflicting values'] };
+  } else shape = Object.fromEntries(c.T.tmpl.map(([h, d]) => [key(h), d]));
+  return JSON.stringify(notes ? { working: `your notes from the method, including ${notes}`, result: shape } : shape, null, 2);
 }
 
 // Techniques that make the model write something down before the answer.
@@ -236,8 +235,8 @@ function compose(S, stack) {
 
   // Output
   const used = Object.keys(WORKING).filter(on).map(id => WORKING[id](c)), notes = used.map(x => x[0]).join('; '), nothing = c.type === 'classify' ? '' : ' Use null for a missing value.';
-  const shape = on('schema') ? `Return only valid JSON in this shape, with no text before or after it.${nothing}\n${schemaFor(S, c, notes)}`
-    : on('template') ? `Fill in this template. Keep the headings and their order. If a section has nothing in it, write "None".${clean(S.format) ? ` Inside the template, use this format: ${sentence(S.format)}` : ''}\n${T.tmpl.map(([h, d]) => `### ${h}\n[${d}]`).join('\n')}`
+  const shape = on('schema') ? `Return only valid JSON in this shape, with no text before or after it. Replace each description with your answer.${['classify', 'extract'].includes(c.type) ? ' Repeat the block for every item.' : ''}${nothing}\n${schemaFor(S, c, notes)}`
+    : on('template') ? `Fill in this template. Keep the headings and their order. Replace the words in round brackets with your answer. If a section has nothing in it, write "None".${clean(S.format) ? ` Inside the template, use this format: ${sentence(S.format)}` : ''}\n${T.tmpl.map(([h, d]) => `${h}: (${d})`).join('\n')}`
     : clean(S.format) ? sentence(S.format) : T.out;
   // The method's notes and the answer are two parts, and each part says what belongs in it. With several paths, the answer comes from the best one.
   const say = `your notes from the Method steps, including ${notes}.${used.length && used.every(x => x[1]) ? ' One or two lines per point.' : ''}`;
@@ -297,7 +296,7 @@ function compose(S, stack) {
       wrap('method', 'Method', [
         { t: '1. Quote every line that could be read two ways, conflicts with another line, or cannot be checked.' },
         { t: '2. Imagine three inputs: a typical one, an awkward one and one that should be refused. Say where the draft would fail on each.', note: 'Trying awkward inputs finds the gaps that rereading misses.' },
-        { t: '3. Rewrite the prompt to fix those problems. Keep the goal, every {{gap}} and the lines with START and END marks exactly as they are. Remove anything that does no work.' },
+        { t: '3. Rewrite the prompt to fix those problems. Keep the goal, everything in [square brackets] and the lines with START and END marks exactly as they are. Remove anything that does no work.' },
       ]),
       wrap('output_format', 'Output format', [{ t: 'The improved prompt in one code block, then up to five changes with the reason for each, then any question only I can answer.', note: 'The list of changes shows you what was wrong, so your next draft starts out better.' }]),
     ]) }];

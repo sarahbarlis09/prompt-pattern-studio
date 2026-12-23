@@ -38,15 +38,17 @@ const fill = s => s.replace(GAP, m => typed(m).trim() || m);
 const raw = h => tailored[h.id] || h.prompts.map(plain);
 const texts = h => raw(h).map(fill);
 const openGaps = h => gapsIn(raw(h).join('\n')).filter(g => !/^\{\{answer from/.test(g));
-const joined = h => { const x = texts(h); return x.length === 1 ? x[0] : x.map((t, i) => `--- ${h.prompts[i].title}. ${h.prompts[i].when}. ---\n\n${t}`).join('\n\n\n'); };
+// A gap is {{like this}} inside the program. Visitors see and copy it as [like this]. What they typed or pasted themselves is never changed.
+const label = g => `[${g.slice(2, -2)}]`;
+const copies = h => raw(h).map(s => s.replace(GAP, g => typed(g).trim() || label(g)));
+const joined = h => { const x = copies(h); return x.length === 1 ? x[0] : x.map((t, i) => `--- ${h.prompts[i].title}. ${h.prompts[i].when}. ---\n\n${t}`).join('\n\n\n'); };
 
 // ---------- drawing
-const gaps = s => s.replace(GAP, m => `<b>${m}</b>`);
-const shown = s => gaps(esc(fill(s)));
+const shown = s => { let out = '', at = 0; for (const m of s.matchAll(GAP)) { const t = typed(m[0]).trim(); out += esc(s.slice(at, m.index)) + (t ? esc(t) : `<b>${esc(label(m[0]))}</b>`); at = m.index + m[0].length; } return out + esc(s.slice(at)); };
 const body = (h, i) => tailored[h.id] ? shown(tailored[h.id][i]) : h.prompts[i].blocks.map(b => b.rows.map(r => r.by === h.id ? `<mark>${shown(r.t)}</mark>` : shown(r.t)).join('\n')).join('\n\n');
 function snippet(h) {
-  const rows = h.prompts.flatMap(p => p.blocks.flatMap(b => b.rows)), own = rows.find(r => r.by === h.id) || rows.find(r => /^Method:/.test(r.t));
-  return (own || rows[0]).t.replace(/^[A-Z][a-z ]+:\n/, '').replace(/^\d+\. /, '').replace(/\s+/g, ' ');
+  const rows = h.prompts.flatMap(p => p.blocks.flatMap(b => b.rows)), own = h.t.add ? rows[0] : rows.find(r => r.by === h.id) || rows.find(r => /^Method:/.test(r.t));
+  return (own || rows[0]).t.replace(/^[A-Z][a-z ]+:\n/, '').replace(/^\d+\. /, '').split('\n')[0];
 }
 function card(h) {
   const open = st.open === h.id, many = h.prompts.length > 1, marks = !tailored[h.id] && h.prompts.some(p => p.blocks.some(b => b.rows.some(r => r.by === h.id)));
@@ -62,7 +64,7 @@ function card(h) {
       <div class="answers">${(runs[h.id] || []).map((a, n) => answer(h, a, n)).join('')}</div>
       <ul class="notes">${h.t.tips.map(x => `<li>${esc(x)}</li>`).join('')}<li>Usual mistake: ${esc(h.t.slip[0].toLowerCase() === 'a' || /^["“]|^JSON/.test(h.t.slip) ? h.t.slip : h.t.slip[0].toLowerCase() + h.t.slip.slice(1))}</li>${h.t.src ? `<li>Research: <a href="https://arxiv.org/abs/${h.t.src[1]}">${esc(h.t.src[0])}</a>${h.t.src[2] ? `. ${esc(h.t.src[2])}` : ''}</li>` : ''}</ul>
       <button type="button" class="link" data-open="${h.id}">Close</button></div>`
-    : `<p class="snip">${gaps(esc(snippet(h)))}</p><button type="button" class="link" data-open="${h.id}" aria-label="See the full ${esc(h.t.n)} prompt">See full prompt</button>`}
+    : `<p class="snip">${shown(snippet(h))}</p><button type="button" class="link" data-open="${h.id}" aria-label="See the full ${esc(h.t.n)} prompt">See full prompt</button>`}
   </article>`;
 }
 function options() {
@@ -150,7 +152,7 @@ async function copy(btn, text) {
 $('list').addEventListener('click', e => {
   const b = e.target.closest('button'), d = b && b.dataset; if (!b) return;
   if (d.open) { st.open = st.open === d.open ? null : d.open; draw(); const n = document.querySelector(`[data-hit="${d.open}"]`); n.querySelector('h2 button').focus({ preventScroll: true }); if (n.getBoundingClientRect().top < 0) n.scrollIntoView(); }
-  else if (d.copy) { const h = hits.find(x => x.id === d.copy); copy(b, d.i ? texts(h)[+d.i] : joined(h)); }
+  else if (d.copy) { const h = hits.find(x => x.id === d.copy); copy(b, d.i ? copies(h)[+d.i] : joined(h)); }
   else if (d.tailor) tailor(hits.find(x => x.id === d.tailor));
   else if (d.run) run(hits.find(x => x.id === d.run));
   else if ('keys' in d) openKeys();
