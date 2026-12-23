@@ -142,7 +142,7 @@ function compose(S, stack) {
 
   const what = clean(S.source) ? S.word || T.needs || 'text' : S.mixed ? '' : T.needs || (on('ground') ? 'source text' : ''); // the material: an email, a document, code
 
-  // Zero-shot is the visitor's request as one clear sentence, with what they typed under "Add details". It never asks for a text: an empty box is one more
+  // Zero-shot is the visitor's request as a tidy sentence, with what they typed under "Add details". It never asks for a text: an empty box is one more
   // step in the simplest prompt of all (Sarah, 23 December 2026). A text that they pasted themselves stands between the marks.
   // One-, two- and few-shot are the same with that many finished examples. "Good and bad examples" shows one of each.
   if (stack.length === 1 && byId[stack[0]].group === 'shots') {

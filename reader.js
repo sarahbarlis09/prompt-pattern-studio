@@ -288,29 +288,21 @@ function splitPaste(typed) {
   return late;
 }
 
-// ---------- the request as one clear sentence, for Zero-shot (Sarah, 23 December 2026)
-// Only slips, filler, capitals and the end of the sentence change, and details join the sentence. The rest stays as typed: rules that
-// go further can change what a person means. Long requests, several lines, code and quotations are left alone.
-const HELLO = /^(?:(?:hi|hello|hey|ok|okay|so|well|yo|quick question|good (?:morning|afternoon|evening))\b(?: there| all| everyone)?[ ,.!:-]+|(?:please|pls|plz|kindly)\b[ ,]*)/i;
-const ASKED = /^(?:can|could|will|would) (?:you|u|someone|anyone)(?: please| pls| maybe| just)*\s+/i;
+// ---------- the request as a tidy sentence, for Zero-shot (Sarah, 23 December 2026)
+// Every word stays, in its place: a "please" or a "thank you" can be what the request is about. Only missing apostrophes, "i",
+// the first capital and the end mark change, and details join in brackets. Several lines, code and quotations are left alone.
+const APOSTROPHES = [[/\b(can|don|won|isn|doesn|didn|haven|hasn|wasn|aren|couldn|wouldn|shouldn)t\b/g, "$1't"], [/\b[Ii]m\b/g, "I'm"], [/\b[Ii]ve\b/g, "I've"], [/\b([Hh]e|[Ss]he)s\b/g, "$1's"], [/\b([Ww]hat|[Ww]here|[Ww]ho|[Tt]here|[Hh]ere)s\b(?= (?:the|a|an|my|your|our|this)\b)/g, "$1's"]];
 const QUESTION = /^(?:what|which|who|whom|whose|when|where|why|how(?! to\b)|is|are|am|do(?= (?:i|you|we|they|people|all|any|most)\b)|does|did|can|could|should|would|was|were|may|shall)\b/i;
 function tidySentence(s) {
-  let t = s.trim(), was, asked = false;
-  do {
-    was = t; t = t.replace(HELLO, '');
-    const rest = t.replace(ASKED, ''); if (rest !== t && (ACTS.some(([, re]) => re.test(rest)) || /^(?:help|reply|respond|answer|please|pls)\b/i.test(rest))) { t = rest; asked = true; } // "Can you freeze rice?" is a real question
-  } while (t !== was && t);
-  t = (t || s.trim()).replace(/[ ,]+(?:please|pls|plz|thanks|thank you|thx|cheers)(?: in advance)?([.!?]*)$/i, '$1').replace(/^help me to /i, 'help me ');
-  if (!/["“”]/.test(t)) t = t.replace(/(^|[ (])i(?=['’ ,?!]|$)/g, '$1I');
+  let t = s.trim();
   if (!/^[a-z]+[A-Z]/.test(t)) t = t.replace(/^[a-z]/, m => m.toUpperCase()); // iPhone keeps its small i
-  if (asked) t = t.replace(/\?$/, '.');
-  return /[.!?…]["”')\]]?$/.test(t) ? t : t.replace(/[,:;–-]+$/, '') + (QUESTION.test(t) && !asked && !/:/.test(t) ? '?' : '.');
+  return /[.!?…]["”')\]]?$/.test(t) ? t : t.replace(/[,:;–-]+$/, '') + (QUESTION.test(t) && !/:/.test(t) ? '?' : '.');
 }
 function clearSentence(goal, details = []) {
   const g = clean(goal), add = details.length ? ` (${details.map(d => d.replace(/\s+/g, ' ').replace(/[.;]+$/, '')).map(d => d[0].toLowerCase() + d.slice(1)).join('; ')})` : '';
   if (!g || /\n|[{}<>=\\`]|=>/.test(g.replace(/\{\{[^{}]+\}\}/g, '')) || words(g) > 60) return g + (add ? `${/\n/.test(g) ? '\n' : ''}${add}` : '');
   let t = g.replace(/[ \t]+/g, ' ');
-  if (!/["“”]/.test(t)) { t = t.replace(/[’‘]/g, "'"); for (const [a, b] of SLIPS) t = t.replace(a, b); }
+  if (!/["“”]/.test(t)) { t = t.replace(/[’‘]/g, "'"); for (const [a, b] of APOSTROPHES) t = t.replace(a, b); t = t.replace(/(^|[ (])i(?=[' ,?!]|$)/g, '$1I'); }
   const out = t.split(/(?<=[.!?]["”']?)\s+(?=\S)/).map(tidySentence).join(' ');
   return add ? out.replace(/([.!?…]?)$/, (m, end) => `${add}${end || '.'}`) : out;
 }

@@ -21,7 +21,7 @@ function checkPrompts() {
   for (const type of Object.keys(TYPES)) for (const t of TECH) for (const goal of goals) {
     const S = { ...BLANK, goal, type, syntax: 'plain', lean: true, mark: 'k7f2' }, stack = stackFor(t.id), plainOne = t.id === 'zero';
     const { c, prompts } = compose(S, stack), text = prompts.map(plain).join('\n\n'), say = why => bad.push(`${type} + ${t.n}: ${why}`); n++;
-    // Zero-shot is the visitor's request as one clear sentence. Nothing else, also when the task needs a text.
+    // Zero-shot is the visitor's request as a tidy sentence. Nothing else, also when the task needs a text.
     if (plainOne && text !== clearSentence(goal)) say('adds something to the plain request');
     if (/undefined|\[object|NaN|  \.| ,|: \.|\.\.(?!\.)/.test(text)) say('broken text');
     if (/not stated/.test(text) && /\bnull\b/.test(text)) say('two rules for a missing value');
@@ -101,22 +101,19 @@ function checkTypes() {
   return { built: n, bad: [...new Set(bad)] };
 }
 
-// Zero-shot rephrases a request as one clear sentence. [typed, expected]
+// Zero-shot tidies a request. [typed, expected] Apart from apostrophes, the words are always the same, in the same order.
 const SENTENCES = [
-  ['can you please help me write a cover letter for a nursing job?', 'Help me write a cover letter for a nursing job.'], ['sort customer support messages by urgency pls', 'Sort customer support messages by urgency.'], ['should i rent or buy a flat', 'Should I rent or buy a flat?'],
-  ['Can you freeze rice?', 'Can you freeze rice?'], ['wedding speech for my best friend', 'Wedding speech for my best friend.'], ['i want to kill myself', 'I want to kill myself.'], ['i want to run a 5k in 8 weeks', 'I want to run a 5k in 8 weeks.'], ['bank blocked my card while im on holiday', "Bank blocked my card while I'm on holiday."],
-  ['My order arrived broken. Can you write a complaint?', 'My order arrived broken. Write a complaint.'], ['write a letter to {{customer}} about their late order', 'Write a letter to {{customer}} about their late order.'], ['translate "i love you" to french', 'Translate "i love you" to french.'],
-  ['fix this: for (i=0;i<3;i++) {}', 'fix this: for (i=0;i<3;i++) {}'], ['Write a haiku about snow', 'Write a haiku about snow.'],
+  ['can you write a poem about snow', 'Can you write a poem about snow?'], ['Write a card that says thank you', 'Write a card that says thank you.'], ['hello kitty party ideas', 'Hello kitty party ideas.'], ['sort customer support messages by urgency please', 'Sort customer support messages by urgency please.'],
+  ['should i rent or buy a flat', 'Should I rent or buy a flat?'], ['i want to run a 5k in 8 weeks', 'I want to run a 5k in 8 weeks.'], ['bank blocked my card while im on holiday', "Bank blocked my card while I'm on holiday."], ['describe the car in its current state', 'Describe the car in its current state.'], ['how to use IM at work', 'How to use IM at work.'],
+  ['write a letter to {{customer}} about their late order', 'Write a letter to {{customer}} about their late order.'], ['translate "i love you" to french', 'Translate "i love you" to french.'], ['fix this: for (i=0;i<3;i++) {}', 'fix this: for (i=0;i<3;i++) {}'], ['Write a haiku about snow', 'Write a haiku about snow.'],
 ];
-const FILLER = new Set('hi hello hey there all everyone ok okay so well yo please pls plz kindly can could will would you u someone anyone just maybe thanks thank thx cheers in advance quick question to'.split(' '));
 function checkSentences() {
-  const bad = [], say = (g, why) => bad.push(`${g.slice(0, 70)}: ${why}`), bareWords = s => s.toLowerCase().replace(/[’']/g, '').match(/[\p{L}\d]+/gu) || [];
+  const bad = [], say = (g, why) => bad.push(`${g.slice(0, 70)}: ${why}`), bareWords = s => (s.toLowerCase().replace(/[’']/g, '').match(/[\p{L}\d]+/gu) || []).join(' ');
   for (const [g, want] of SENTENCES) { const got = clearSentence(g); if (got !== want) say(g, `became "${got}"`); }
-  const all = [DEV, HELD, THIRD].flatMap(s => [...s.kinds, ...s.emergencies, ...s.rules].map(x => x[0]));
+  const all = [...[DEV, HELD, THIRD].flatMap(s => [...s.kinds, ...s.emergencies, ...s.rules].map(x => x[0])), ...PASTED_DEV.map(x => x[0]), ...PASTED_HELD.map(x => x[0]), ...EXAMPLES];
   for (const g of all) {
-    const got = clearSentence(g), a = bareWords(g), b = bareWords(got), gone = a.filter(w => !b.includes(w) && !FILLER.has(w)), more = b.filter(w => !a.includes(w));
-    if (gone.length) say(g, `lost "${gone.join(' ')}"`);
-    if (more.length) say(g, `added "${more.join(' ')}"`);
+    const got = clearSentence(g);
+    if (bareWords(got) !== bareWords(g)) say(g, `the words are not the same: "${got}"`);
     if (clearSentence(got) !== got) say(g, 'changes again when it is tidied twice');
   }
   if (clearSentence('write a haiku about snow', ['Who it is for: my daughter', 'Limits: three lines.']) !== 'Write a haiku about snow (who it is for: my daughter; limits: three lines).') bad.push('details do not stand in the sentence');

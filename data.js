@@ -258,17 +258,17 @@ const thinky = c => is(c, 'math', 'decide', 'plan', 'analyze', 'debug', 'code', 
 
 const TECH = [
   // ---------- examples
-  // Sarah's definition, 2026-12-23: a zero-shot prompt is "just the plain request", rephrased as one clear sentence. Nothing else is added,
+  // Sarah's definition, 2026-12-23: a zero-shot prompt is "just the plain request". The page only tidies it: no word is added or left out,
   // so it is never the best fit ("second").
   { id: 'zero', n: 'Zero-shot', fam: 'examples', group: 'shots', base: 44, second: true,
-    what: 'Send your request as one clear sentence, with nothing added.',
+    what: 'Send your request as it is, written as a tidy sentence.',
     flow: ['Your request', 'Model', 'Answer'],
     use: 'Quick questions, and a first try at anything.', no: 'The answer needs a certain format, length or standard.',
     tips: ['Try it first. If the answer is good, you need nothing more.', 'If it misses, note what was wrong. That tells you which type to try next.', 'Put what matters in your own words: who it is for, how long, what to avoid.'],
     slip: 'Expecting the model to guess the reader, the length or the format you have in mind.',
     cost: 'One message, shortest prompt', src: ['Wei et al., 2021', '2109.01652'],
-    note: 'Your request in one clear sentence, and nothing else.',
-    fit: [[6, c => !is(c, 'classify', 'extract'), 'Your request in one clear sentence. A good first try.'], [-14, c => is(c, 'classify', 'extract'), 'The model would have to guess your labels or fields.'], [-6, c => c.parts >= 3 || c.long, 'Your request has several parts, and a plain prompt tends to miss some.'], [-10, c => c.ex > 0, 'You have an example, so show it.']] },
+    note: 'Your own request, tidied, and nothing else.',
+    fit: [[6, c => !is(c, 'classify', 'extract'), 'Your own words, with nothing added. A good first try.'], [-14, c => is(c, 'classify', 'extract'), 'The model would have to guess your labels or fields.'], [-6, c => c.parts >= 3 || c.long, 'Your request has several parts, and a plain prompt tends to miss some.'], [-10, c => c.ex > 0, 'You have an example, so show it.']] },
   { id: 'one', n: 'One-shot', fam: 'examples', group: 'shots', base: 34, shots: 1, add: 'You add one example of your own.',
     what: 'Show one finished example before asking.',
     flow: ['Instructions', '1 example', 'Your input', 'Answer'],
