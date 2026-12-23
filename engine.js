@@ -82,7 +82,7 @@ const reasonFor = r => (r.score >= 38 ? r.up[0] || r.down[0] : r.down[0] || r.up
 
 const key = s => clean(s).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 40);
 
-function schemaFor(S, c, works) {
+function schemaFor(S, c, notes) {
   let shape;
   if (c.type === 'classify') {
     const labels = linesOf(S.f.labels).map(l => l.split(/[:–—]/)[0].trim()).filter(Boolean);
@@ -93,11 +93,28 @@ function schemaFor(S, c, works) {
     const list = fields.length ? fields : ['{{field_1}}', '{{field_2}}'];
     shape = `{\n  "records": [\n    {\n${list.map(f => `      "${f}": string | number | null`).join(',\n')}\n    }\n  ],\n  "problems": string[]       // unclear or conflicting values\n}`;
   } else shape = `{\n${c.T.tmpl.map(([h, d]) => `  "${key(h)}": string | array  // ${d}`).join('\n')}\n}`;
-  return works ? `{\n  "working": string,         // what the method asks you to write down, first\n  "result": ${shape.replace(/\n/g, '\n  ')}\n}` : shape;
+  return notes ? `{\n  "working": string,         // comes first: your notes from the method, including ${notes}\n  "result": ${shape.replace(/\n/g, '\n  ')}\n}` : shape;
 }
 
 // Techniques that make the model write something down before the answer.
-const WORKING = ['cot', 'step', 'l2m', 'plan', 'outline', 'ground', 'react', 'pot', 'tot', 'debate', 'density', 'cove', 'refine'];
+// [what belongs in the "Working" part of the answer, whether a line or two per point is enough]. Copied passages, programs and drafts need their full length.
+const WORKING = {
+  cot: () => ['each step with its result', true],
+  step: () => ['the answer to the broader question', true],
+  l2m: () => ['the smaller questions with their answers', true],
+  plan: () => ['the plan, with each number marked as done'],
+  outline: () => ['the outline'],
+  ground: () => ['the passages you copied, each with its place in the source'],
+  react: () => ['every thought, action and observation'],
+  pot: () => ['the program and its output'],
+  tot: c => [c.type === 'ideas' ? 'all three directions with their scores' : 'every path with its score, and why the runner-up lost', true],
+  debate: () => ["each position, the objections to it and the judge's decision", true],
+  density: () => ['every version of the summary'],
+  cove: () => ['the claims you checked and what you corrected', true],
+  refine: () => ['the scores, the three weakest places and their rewrites'],
+};
+// Tree-of-Thought: what to say about each path. Cost and effort suit a choice between options. A maths problem or a text needs other tests.
+const CHOICES = ['decide', 'plan', 'code', 'agent', 'general'], FOR_READERS = ['write', 'edit', 'summarize', 'teach', 'prompt'];
 
 // Returns [{title, when, blocks:[{side, title, rows:[{t, note, by}]}]}]
 function compose(S, stack) {
@@ -183,7 +200,9 @@ function compose(S, stack) {
   if (on('tot') && c.type === 'ideas') step(64, 'tot', 'Open three directions that differ in kind. List two or three ideas in each. Score each direction from 1 to 10 for originality and for fit with the requirements. Drop the weakest, and develop more ideas in the other two.', byId.tot.note);
   else if (on('tot')) {
     const named = opts.length > 1, inTask = c.type === 'decide' && /\b(compare|versus|vs|or|between)\b/i.test(S.goal);
-    step(64, 'tot', `Explore ${named ? `each of these paths separately: ${opts.join('; ')}` : inTask ? 'each option named in the task as a separate path. If there are fewer than three, add one that differs in kind' : 'three paths that differ in kind, not only in detail'}. For each path, give:\n   - how it would work here, with concrete figures\n   - its advantages, disadvantages and main risk\n   - a score from 1 to 10 for ${crit ? 'each criterion you were given' : 'cost, effort, risk and fit with the requirements'}\n   - your estimate of its chance of success\n   Drop the weakest path. Take the remaining paths one level further. If one breaks a requirement, go back and replace it.\n   Choose the best path and say exactly why the runner-up lost.`, byId.tot.note);
+    step(64, 'tot', `Explore ${named ? `each of these paths separately: ${opts.join('; ')}` : inTask ? 'each option named in the task as a separate path. If there are fewer than three, add one that differs in kind' : 'three paths that differ in kind, not only in detail'}. For each path, give:\n${CHOICES.includes(c.type)
+      ? `   - how it would work here, with concrete figures\n   - its advantages, disadvantages and main risk\n   - a score from 1 to 10 for ${crit ? 'each criterion you were given' : 'cost, effort, risk and fit with the requirements'}\n   - your estimate of its chance of success`
+      : `   - the idea behind it, in one sentence\n   - its first steps, carried out on this task\n   - where it could go wrong\n   - a score from 1 to 10 for ${FOR_READERS.includes(c.type) ? 'how well it meets the requirements and suits the reader' : 'how likely it is to give a correct and complete result'}`}\n   Drop the weakest path. Take the remaining paths one level further. If one breaks a requirement, go back and replace it.\n   Choose the best path and say exactly why the runner-up lost.`, byId.tot.note);
   }
   if (on('cot')) step(60, 'cot', c.model === 'reason' ? 'Think this through carefully before you answer. Choose your own approach and check the result before you give it.' : `Work through the problem one step at a time. For each step, say what you are working out, show the working, and state the result you carry forward. Do not give the answer until the last step is finished.`, c.model === 'reason' ? 'Kept short on purpose. A reasoning model plans its own steps, and a script can get in its way.' : byId.cot.note);
   if (on('debate')) step(70, 'debate', `Hold a short debate between ${T.panel[0]}, ${T.panel[1]} and ${T.panel[2]}. Each one states a position and the strongest objection to the others. Then a neutral judge decides by one rule: which position best meets the requirements above?`, byId.debate.note);
@@ -219,11 +238,14 @@ function compose(S, stack) {
   const examples = wrap('examples', 'Examples', exRows);
 
   // Output
-  const works = WORKING.some(on), nothing = c.type === 'classify' ? '' : ' Use null for a missing value.';
-  const shape = on('schema') ? `Return only valid JSON in this shape, with no text before or after it.${nothing}\n${schemaFor(S, c, works)}`
+  const used = Object.keys(WORKING).filter(on).map(id => WORKING[id](c)), notes = used.map(x => x[0]).join('; '), nothing = c.type === 'classify' ? '' : ' Use null for a missing value.';
+  const shape = on('schema') ? `Return only valid JSON in this shape, with no text before or after it.${nothing}\n${schemaFor(S, c, notes)}`
     : on('template') ? `Fill in this template. Keep the headings and their order. If a section has nothing in it, write "None".${clean(S.format) ? ` Inside the template, use this format: ${sentence(S.format)}` : ''}\n${T.tmpl.map(([h, d]) => `### ${h}\n[${d}]`).join('\n')}`
     : clean(S.format) ? sentence(S.format) : T.out;
-  const parts = works && !on('schema') ? (xml ? `Answer in two parts. Put what the method asks you to write down inside <thinking> tags. Inside <answer> tags, give this:\n${shape}` : `Answer in two parts.\nWorking: what the method asks you to write down, kept short.\nAnswer: ${on('template') ? `the filled-in template.\n${shape}` : lower1(shape)}`) : shape;
+  // The method's notes and the answer are two parts, and each part says what belongs in it. With several paths, the answer comes from the best one.
+  const say = `your notes from the Method steps, including ${notes}.${used.length && used.every(x => x[1]) ? ' One or two lines per point.' : ''}`;
+  const best = on('tot') && !['decide', 'ideas'].includes(c.type) ? 'from the best path, ' : '', final = best + (/^A /.test(shape) ? 'a' + shape.slice(1) : lower1(shape));
+  const parts = used.length && !on('schema') ? (xml ? `Answer in two parts. Inside <thinking> tags, put ${say} Inside <answer> tags, give this:\n${shape}` : `Answer in two parts.\nWorking: ${say}\nAnswer: ${on('template') ? `the filled-in template.\n${shape}` : final}`) : shape;
   const outRows = [{
     t: on('clarify') ? `First reply: only your questions.\nAfter I have answered: ${lower1(parts)}` : parts,
     by: on('schema') ? 'schema' : on('template') ? 'template' : '',

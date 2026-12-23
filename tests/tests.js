@@ -33,6 +33,12 @@ function checkPrompts() {
     if (/undefined|\[object|NaN|  \.| ,|: \.|\.\.(?!\.)/.test(text)) say('broken text');
     if (/not stated/.test(text) && /\bnull\b/.test(text)) say('two rules for a missing value');
     if (/heading "Working"|heading "Answer"/.test(text)) say('old output instruction');
+    // "Working" must name what the technique writes down, so that nobody has to guess where the paths, steps or drafts belong.
+    const own = WORKING[t.id]?.(c)[0], working = (text.match(/^(?:After I have answered: )?Working: .*$/m) || [])[0];
+    if (own && !working?.includes(own)) say('does not say what belongs in "Working"');
+    if (/kept short/.test(text) || (working && !own && t.id !== 'meta')) say('an unclear or unneeded "Working" part');
+    if (t.id === 'tot' && (['decide', 'plan'].includes(type) ? !/cost, effort, risk/.test(text) : ['math', 'debug', 'analyze', 'write', 'edit', 'teach'].includes(type) && /cost, effort, risk/.test(text))) say('paths scored on cost and effort where that does not fit, or the other way round');
+    if (t.id === 'tot' && /from the best path/.test(text) === ['decide', 'ideas'].includes(type)) say('does not say which path the answer comes from');
     if ((text.match(/^Output format:/gm) || []).length > (prompts.length > 1 || t.id === 'meta' ? 4 : 1)) say('more than one output instruction');
     if (/with nothing added to it/.test(text) && /^Working:/m.test(text) && !/^(After I have answered: )?(Answer|answer)[^\n]*nothing added/m.test(text)) say('asks for the finished piece only, and for working');
     const starts = text.match(/^\[START [\w-]+\]/gm) || [], ends = text.match(/\[END [\w-]+\]$/gm) || [];
