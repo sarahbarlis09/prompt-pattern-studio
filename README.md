@@ -36,7 +36,7 @@ You can copy prompts without an account.
 - Models cannot search the web from this page, so check any facts and sources in their answers.
 - Text that you paste is put between marks and labelled as material, so that instructions hidden in it are less likely to be followed. That lowers the risk but does not remove it.
 - You can paste a text straight after your request, as in "Summarise this email: …". The page then puts it into its own box, where you can check it. In a test with requests it had never seen, it separated 40 of 45 pasted texts, and it kept 34 of 35 ordinary requests whole. If it does not separate your text, use the box in the prompt instead.
-- "Tailor to my task" sends the prompt to the model without your pasted text. If the rewritten prompt has lost the marks, the rule about pasted text or the steps and examples of its technique, the page keeps the original and says why. Zero-shot has no such button, because it is just your request.
+- "Tailor to my task" sends the prompt to the model without your pasted text. If the rewritten prompt has lost the marks, the rule about pasted text or a step or example of its technique, the page keeps the original and says why. Zero-shot has no such button, because it is just your request.
 
 ## Run it on your own computer
 

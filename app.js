@@ -227,12 +227,13 @@ const end = job => { if (busy === job) busy = null; draw(); };
 async function tailor(h) {
   if (tailored[h.id] && !(busy?.id === h.id && busy.what === 'tailor')) { delete tailored[h.id]; draw(); return; }
   const job = begin(h, 'tailor'); if (!job) return;
-  const ref = current, out = [], src = h.prompts.map(plain);
+  const ref = current, out = [];
   note[h.id] = `${findModel(ref).n} is rewriting the prompt for your task…`; draw();
   try {
-    for (const text of src) {
-      const r = await ask(ref, `You are a senior prompt engineer. Rewrite the prompt below so that every line names the specifics of this job. Do not carry out the prompt.\n\n<prompt_to_rewrite>\n${text}\n</prompt_to_rewrite>\n\nRules:\n- Keep the headings and their order. This prompt uses one technique (${h.t.n}: ${h.t.what}). Keep every numbered step and every example, in the same order. Do not add another technique or a role.\n- Copy these word for word: every line with a START or END mark, the sentences that mention those marks, and the sentence about pasted text.\n- Keep every {{gap}} exactly as written, with its double braces. Do not add facts that are not in the prompt. Where a needed fact is missing, add a {{gap}} that names it.\n- Replace general wording with wording about this task: name the things to compare, check, count or avoid.\n- Remove any line that does not change the result. Do not make the prompt longer than it needs to be.\n\nReturn only the rewritten prompt, with no introduction and no code fence.`, { signal: job.ctl.signal });
-      const done = r.text.trim().replace(/^```\w*\n([\s\S]*)\n```$/, '$1'), why = r.cut ? 'was cut off at the length limit' : lost(text, done) || drifted(h.id, text, done);
+    for (const p of h.prompts) {
+      const text = plain(p), fixed = fixedLines(h.id, p);
+      const r = await ask(ref, `You are a senior prompt engineer. Rewrite the prompt below so that every line names the specifics of this job. Do not carry out the prompt.\n\n<prompt_to_rewrite>\n${text}\n</prompt_to_rewrite>\n\nRules:\n- Keep the headings, their order and every example. This prompt uses one technique (${h.t.n}: ${h.t.what}). Do not add another technique or a role.${fixed.length ? `\n- Copy the lines in the list below word for word, with their numbers and in this order. They make the technique work. After such a line you may add a new line that starts with "Here:" and says what it means for this task.` : ''}\n- Copy these word for word: every line with a START or END mark, the sentences that mention those marks, and the sentence about pasted text.\n- Keep every {{gap}} exactly as written, with its double braces. Do not add facts that are not in the prompt. Where a needed fact is missing, add a {{gap}} that names it.\n- In all other lines, replace general wording with wording about this task: name the things to compare, check, count or avoid.\n- Remove any other line that does not change the result. Do not make the prompt longer than it needs to be.${fixed.length ? `\n\nLines to copy word for word:\n${fixed.join('\n')}` : ''}\n\nReturn only the rewritten prompt, with no introduction and no code fence.`, { signal: job.ctl.signal });
+      const done = r.text.trim().replace(/^```\w*\n([\s\S]*)\n```$/, '$1'), why = r.cut ? 'was cut off at the length limit' : lost(text, done) || drifted(h.id, p, done);
       if (why) { if (busy === job) note[h.id] = `Your original prompt is unchanged, because the rewritten one ${why}. Try again, or pick another model.`; return end(job); }
       out.push(done);
     }
