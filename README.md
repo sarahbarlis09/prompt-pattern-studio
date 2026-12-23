@@ -42,3 +42,7 @@ Download the files, keep them in one folder and open `index.html`. There is noth
 | `engine.js` | Reads the request, ranks the techniques and writes the prompts |
 | `models.js` | Sign-in, API keys, model lists and calls to each company |
 | `app.js` | Everything you click |
+
+## Changing the site
+
+When you change a `.js` or `.css` file, raise the number after `?v=` in `index.html`. Otherwise returning visitors can get a mix of old and new files for a few minutes.
