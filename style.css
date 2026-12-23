@@ -112,7 +112,7 @@ dialog .msg .link{padding:2px 0;min-height:32px;margin-right:8px}
  body:not(.home) #search{padding-top:62px}
 }
 #alarm{margin:4px 0 16px;max-width:none}
-#alarm.quiet{font-size:14px;color:var(--soft)}
+#help{margin:0 0 16px;max-width:none;font-size:14px;color:var(--soft)}
 #alarm.danger,#alarm.self{border:2px solid var(--red);border-radius:12px;padding:14px 18px;font-size:17px}
 #alarm b{color:var(--red);font-weight:600}
 .reply{margin:14px 0 6px}

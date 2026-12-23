@@ -4,7 +4,7 @@ const esc = s => String(s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;'
 const FIRST = 6; // suggestions shown before "Show all"
 
 let st = { q: '', type: 'auto', f: {}, audience: '', constraints: '', open: null, all: false, details: false, home: true };
-let hits = [], tailored = {}, fills = {}, runs = {}, note = {}, busy = null, lastExample = -1, fieldsFor = '', now = null, mark = '';
+let hits = [], tailored = {}, fills = {}, runs = {}, note = {}, busy = null, lastExample = -1, fieldsFor = '', now = null, cut = null, mark = '';
 const newMark = () => { mark = Array.from(crypto.getRandomValues(new Uint8Array(5)), n => 'abcdefghjkmnpqrstuvwxyz23456789'[n % 31]).join(''); };
 
 $('type').innerHTML = Object.entries(TYPES).map(([k, t]) => `<option value="${k}">${esc(t.n[0].toLowerCase() + t.n.slice(1))}</option>`).join('');
@@ -13,7 +13,8 @@ $('type').innerHTML = Object.entries(TYPES).map(([k, t]) => `<option value="${k}
 function search() {
   const type = st.type === 'auto' ? detectType(st.q) : st.type;
   document.querySelector('.line label').textContent = st.type === 'auto' && unsure ? 'Not sure what kind of task this is. Pick one:' : 'Prompts to';
-  const S = { ...BLANK, goal: st.q, type, f: st.f, audience: st.audience, constraints: st.constraints, syntax: 'plain', lean: true, mark };
+  const S = briefOf(st.q, { type, f: st.f, audience: st.audience, constraints: st.constraints, syntax: 'plain', lean: true, mark });
+  cut = S.cut;
   const c = now = readBrief(S), ranked = rank(c), lead = bestFit(c, ranked), roleFits = ranked.find(r => r.id === 'role').score >= 60;
 
   // The best technique of each family first, so the suggestions differ in kind, then the next best overall.
@@ -30,9 +31,10 @@ function search() {
   $('type').value = type;
   return type;
 }
-// What the user typed into a red gap replaces it everywhere, whichever prompt type is open.
+// What the user typed into a red gap replaces it everywhere, whichever prompt type is open. Text pasted into the search bar fills its gap at once.
 const GAP = /\{\{[^{}]+\}\}/g;
-const fill = s => s.replace(GAP, m => (fills[m] || '').trim() || m);
+const typed = g => fills[g] ?? (g === cut?.gap ? cut.paste : '');
+const fill = s => s.replace(GAP, m => typed(m).trim() || m);
 const raw = h => tailored[h.id] || h.prompts.map(plain);
 const texts = h => raw(h).map(fill);
 const openGaps = h => gapsIn(raw(h).join('\n')).filter(g => !/^\{\{answer from/.test(g));
@@ -49,13 +51,13 @@ function snippet(h) {
 function card(h) {
   const open = st.open === h.id, many = h.prompts.length > 1, marks = !tailored[h.id] && h.prompts.some(p => p.blocks.some(b => b.rows.some(r => r.by === h.id)));
   const need = open ? openGaps(h) : [];
-  const key = [marks && `Highlighted: what ${h.t.n} adds.`, need.length && 'Red: fill this in below.'].filter(Boolean).join(' ');
+  const key = [marks && `Highlighted: what ${h.t.n} adds.`, need.some(g => !typed(g).trim()) && 'Red: fill this in below.'].filter(Boolean).join(' ');
   return `<article class="hit ${h.weak ? 'weak' : ''}" data-hit="${h.id}">
     <div class="head"><h2><button type="button" data-open="${h.id}" aria-expanded="${open}">${esc(h.t.n)}</button>${h.best ? '<span>Best fit</span>' : ''}</h2><button type="button" class="copy" data-copy="${h.id}">${many ? `Copy all ${h.prompts.length}` : 'Copy'}</button></div>
     <p class="why">${esc(h.why)}</p>
     ${open ? `<div class="full">${h.prompts.map((p, i) => `${many ? `<div class="part"><span>${esc(p.title)}. ${esc(p.when)}.</span><button type="button" class="link" data-copy="${h.id}" data-i="${i}">Copy</button></div>` : ''}<pre>${body(h, i)}</pre>`).join('')}
       ${key ? `<p class="key">${esc(key)}</p>` : ''}
-      ${need.length ? `<div class="fills">${need.map((g, i) => `<div><label for="gap-${i}">${esc(g[2].toUpperCase() + g.slice(3, -2))}</label><textarea id="gap-${i}" rows="1" data-gap="${esc(g)}">${esc(fills[g] || '')}</textarea></div>`).join('')}</div>` : ''}
+      ${need.length ? `<div class="fills">${need.map((g, i) => `<div><label for="gap-${i}">${esc(g[2].toUpperCase() + g.slice(3, -2))}</label><textarea id="gap-${i}" rows="1" data-gap="${esc(g)}">${esc(typed(g))}</textarea></div>`).join('')}</div>` : ''}
       ${runBar(h)}
       <div class="answers">${(runs[h.id] || []).map((a, n) => answer(h, a, n)).join('')}</div>
       <ul class="notes">${h.t.tips.map(x => `<li>${esc(x)}</li>`).join('')}<li>Usual mistake: ${esc(h.t.slip[0].toLowerCase() === 'a' || /^["“]|^JSON/.test(h.t.slip) ? h.t.slip : h.t.slip[0].toLowerCase() + h.t.slip.slice(1))}</li>${h.t.src ? `<li>Research: <a href="https://arxiv.org/abs/${h.t.src[1]}">${esc(h.t.src[0])}</a>${h.t.src[2] ? `. ${esc(h.t.src[2])}` : ''}</li>` : ''}</ul>
@@ -96,10 +98,11 @@ function drawKeys() {
 const ALARM = {
   danger: '<b>If this is happening now, call your local emergency number first.</b> It is 112, 911 or 999 in many countries. Do not wait for an answer from AI.',
   self: '<b>If you or someone else might be in danger, call your local emergency number now.</b> You can also talk to a crisis line: 988 in the US and Canada, 116 123 in the UK and Ireland, or <a href="https://findahelpline.com" target="_blank" rel="noopener">find one in your country</a>.',
-  quiet: 'If someone is in danger, call your local emergency number before you use AI.',
 };
+// The large notice, for a request that sounds urgent. The small line about help stands in index.html above every result,
+// because no list of signs recognises every emergency.
 function drawAlarm() {
-  const kind = now.alarm || (now.type === 'general' || now.field === 'health' ? 'quiet' : ''), el = $('alarm');
+  const kind = now.alarm, el = $('alarm');
   el.hidden = !kind; el.className = kind; if (el.dataset.kind !== kind) { el.dataset.kind = kind; el.innerHTML = ALARM[kind] || ''; }
 }
 
@@ -232,8 +235,10 @@ async function tailor(h) {
   note[h.id] = `${findModel(ref).n} is rewriting the prompt for your task…`; draw();
   try {
     for (const text of src) {
-      const r = await ask(ref, `You are a senior prompt engineer. Rewrite the prompt below so that every line names the specifics of this job. Do not carry out the prompt.\n\n<prompt_to_rewrite>\n${text}\n</prompt_to_rewrite>\n\nRules:\n- Keep the headings, their order, the lines with START and END marks, the lines about emergencies and pasted material, and the technique it uses (${h.t.n}: ${h.t.what}).\n- Keep every {{gap}} exactly as written, with its double braces. Do not add facts that are not in the prompt. Where a needed fact is missing, add a {{gap}} that names it.\n- Replace general wording with wording about this task: name the things to compare, check, count or avoid.\n- Remove any line that does not change the result. Do not make the prompt longer than it needs to be.\n\nReturn only the rewritten prompt, with no introduction and no code fence.`, { signal: job.ctl.signal });
-      out.push(r.text.trim().replace(/^```\w*\n([\s\S]*)\n```$/, '$1'));
+      const r = await ask(ref, `You are a senior prompt engineer. Rewrite the prompt below so that every line names the specifics of this job. Do not carry out the prompt.\n\n<prompt_to_rewrite>\n${text}\n</prompt_to_rewrite>\n\nRules:\n- Keep the headings, their order and the technique it uses (${h.t.n}: ${h.t.what}).\n- Copy these word for word: every line with a START or END mark, the sentences that mention those marks, and the sentences about emergencies and pasted text.\n- Keep every {{gap}} exactly as written, with its double braces. Do not add facts that are not in the prompt. Where a needed fact is missing, add a {{gap}} that names it.\n- Replace general wording with wording about this task: name the things to compare, check, count or avoid.\n- Remove any line that does not change the result. Do not make the prompt longer than it needs to be.\n\nReturn only the rewritten prompt, with no introduction and no code fence.`, { signal: job.ctl.signal });
+      const done = r.text.trim().replace(/^```\w*\n([\s\S]*)\n```$/, '$1'), why = r.cut ? 'was cut off at the length limit' : lost(text, done);
+      if (why) { if (busy === job) note[h.id] = `Your original prompt is unchanged, because the rewritten one ${why}. Try again, or pick another model.`; return end(job); }
+      out.push(done);
     }
     if (busy === job) { tailored[h.id] = out; note[h.id] = 'Rewritten for your task. Read it through before you use it.'; }
   } catch (e) { if (busy === job) note[h.id] = explain(e, ref); }
@@ -257,7 +262,7 @@ function failedRun(job, h, a, from, e, ref) {
 
 async function run(h) {
   if (busy?.id === h.id && busy.what === 'run') { busy.ctl.abort(); return; }
-  const left = openGaps(h).filter(g => !(fills[g] || '').trim());
+  const left = openGaps(h).filter(g => !typed(g).trim());
   if (left.length) { note[h.id] = `Fill in the ${left.length === 1 ? 'box' : `${left.length} boxes`} above first.`; draw(); document.querySelector(`[data-gap="${CSS.escape(left[0])}"]`)?.focus(); return; }
   const job = begin(h, 'run'); if (!job) return;
   const ref = current, src = texts(h), got = {}, jobs = [], start = Date.now(), asks = h.id === 'clarify';

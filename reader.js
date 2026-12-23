@@ -33,7 +33,7 @@ const ACTS = [
   ['convert', rx("convert|turn|transform|change|make (?:this|these|it|my)|put")],
   ['judge', rx("analy[sz]e|analysis of|evaluate|assess|audit|interpret|screen|shortlist|short-list|rank|score|grade|predict|forecast|spot|identify|find (?:patterns|trends|the trends|insights)")],
   ['check', rx("check|double.?check|look (?:over|at|through)|review|go (?:over|through)|critique|give (?:me )?(?:some )?feedback on|feedback on|test")],
-  ['fix', rx("fix|debug|repair|troubleshoot|refactor|optimi[sz]e|improve|clean up|sort out|solve|resolve|find (?:the |any |out )?(?:bugs?|errors?|mistakes?|problems?|what'?s wrong)|enhance|better|upgrade|speed up")],
+  ['fix', rx("fix|debug|repair|troubleshoot|refactor|optimi[sz]e|improve|clean up|sort out|solve|resolve|find (?:the |any |out )?(?:(?:spelling|grammar|punctuation|typing|language|writing) )?(?:bugs?|errors?|mistakes?|typos?|problems?|what'?s wrong)|enhance|better|upgrade|speed up")],
   ['compare', rx("compare|choose|pick|recommend|decide|weigh up|weigh|list (?:the )?pros|(?:the )?pros (?:and|&) cons|advantages and disadvantages|vs")],
   ['automate', rx("automate|automatically|monitor|set up (?:an? )?(?:automation|alert|workflow)|schedule (?:an? )?(?:email|post|report)s? to|every (?:day|morning|week|month|monday|friday|hour|time)|whenever|each (?:day|week|month|morning)")],
   ['seek', rx("research|find out|look up|look into|investigate|search|find (?:me )?(?:some |recent |good |reliable )?(?:sources|studies|papers|statistics|articles|evidence|information|info)|(?:the )?latest|current|recent")],
@@ -228,6 +228,65 @@ function detectType(goal) {
   unsure = kind === 'general' && !danger(goal) && !/\?|^(?:how|what|why|can|is|are|do|does|should|will)\b/i.test(g);
   // Someone in danger needs an answer, not a comparison table or a plan.
   return ['decide', 'plan', 'teach', 'research', 'analyze', 'math', 'ideas', 'debug'].includes(kind) && danger(goal) ? 'general' : kind;
+}
+
+// ---------- text pasted into the search bar
+// "Summarise this email: Hi team, …" is a request and a text to work on. What stands right before the break names what follows it:
+// after "this email:" comes the email, after "three parts:" come the parts. When it is not clear, everything stays the request.
+const TEXTS = "(?:e-?mails?|letters?|messages?|texts?|sms|dms?|repl(?:y|ies)|responses?|answers?|posts?|postings?|listings?|articles?|blogs?|stor(?:y|ies)|essays?|papers?|thesis|notes?|notices?|warnings?|minutes|memos?|reports?|reviews?|paragraphs?|sentences?|phrases?|lines?|passages?|excerpts?|extracts?|sections?|clauses?|chapters?|captions?|comments?|tweets?|threads?|bios?|obituar(?:y|ies)|eulog(?:y|ies)|speech(?:es)?|toasts?|vows|pitch(?:es)?|scripts?|screenplays?|poems?|haikus?|limericks?|verses?|lyrics|songs?|jokes?|transcripts?|conversations?|chats?|dialogues?|quotes?|quotations?|documents?|docs?|files?|pages?|contracts?|agreements?|leases?|polic(?:y|ies)|terms|statements?|resum[eé]s?|résumés?|cvs?|descriptions?|copy|ads?|adverts?|announcements?|press releases?|newsletters?|abstracts?|summar(?:y|ies)|translations?|drafts?|versions?|introductions?|conclusions?|complaints?|feedback|testimonials?|proposals?|invitations?|invites?|recipes?|menus?|plans?|agendas?|schedules?|itinerar(?:y|ies)|instructions|guidelines|lists?|items|entries|rows|records|tables?|words|data|figures|numbers|results|invoices?|receipts?|logs?|prompts?|headlines?|slogans?|taglines?|writing|wording|content|code|snippets?|functions?|quer(?:y|ies)|formulas?|css|html|sql|json|csv)";
+const CODE = /^(?:code|snippets?|functions?|quer(?:y|ies)|formulas?|css|html|sql)$/i;
+const POINTED = new RegExp(`\\b(?:this|these|those|the following|following|the (?:below|attached|pasted))\\s+(?:(?!(?:about|for|to|of|in|on|with|from|and|or|is|was|are|into|as|by|my|our|the|an?|weeks?|months?|years?|weekends?|seasons?)(?:'s)?\\b)[\\w'-]+\\s+){0,3}?(${TEXTS})\\b|\\b(${TEXTS}) (?:below|here)\\b|^(?:here(?:'s| is| are)|below (?:is|are)|this is|these are)\\s+(?:[\\w'-]+\\s+){0,4}?(${TEXTS})\\b|\\b(?:reply|respond|response|answer)\\s+to\\s+(?:[\\w'-]+\\s+){1,4}?(${TEXTS})$|\\bthis (?:mean|say|sound|read)\\b|\\bthis (?:an? )?(?:scam|spam|phishing|fake)\\b`, 'i');
+// "Write this email: tell my boss that I am ill" asks for the email, and what follows says what goes into it.
+const ORDERED = new RegExp(`^(?:(?:write|draft|compose|create|generate|design|send|prepare|craft|produce|type|post|code|build|develop|program)\\s+(?:me |us )?(?:this|these|the following|the)\\s+(?:[\\w'-]+\\s+){0,3}?${TEXTS}\\b|make\\s+(?:me |us )?(?:this|these|the following)\\s+${TEXTS}$|(?:follow|obey)\\b)`, 'i');
+// Words for the parts, limits and form of an answer. What follows them belongs to the request.
+const PARTS = /\b(?:parts?|steps?|stages|sections?|fields?|columns?|labels?|tags|categor(?:y|ies)|groups?|piles?|buckets?|languages?|orders?|formats?|styles?|tones?|structures?|points?|topics?|themes?|rules?|criteria|limits?|requirements?|conditions?|options?|questions?|details?|headings?|titles?|names?|goals?|features?|changes?|ingredients?|things?|aspects?|ways?|areas?|focus|keywords?|folders?|into (?:[\w'-]+ ){0,3}[\w'-]+s)$/i;
+const QUALITY = /\b(?:tone|style|format|structure|layout|order|length)\b/i; // "the tone of my speech: warm, funny"
+// "Make it shorter", "in formal English", "grammar and flow", "tell her I am busy": how to do the job, not a text.
+const FORM = /\b(?:words?|characters|sentences?|paragraphs?|bullets?|bullet points?|points?|lines|pages?|minutes|seconds|half|headings?|jargon|emojis?|slang|table|short|simple|brief|plain|professional|(?:short|long|warm|soft|clear|friendl|polit|simpl|nic|kind|bett|strong|light|tight|smooth|bold|catch|funn|punch|snapp|calm|crisp|cool|sharp|direct)i?er|more|less|summary|version)\b/i;
+const HOW = /^(?:please |just |but |and |also )?(?:(?:focus|concentrate) on\b|look (?:for|at) (?:the )?(?:grammar|spelling|typos|errors|mistakes|tone)|(?:the |its? )?(?:grammar|spelling|punctuation|typos?|wording|tone|style|flow|structure|clarity|arguments?|introduction|conclusion|length|layout)\b|(?:the )?(?:key|main) \w+ (?:only|please)\b|say\b|(?:tell|thank|ask|remind|let) (?:him|her|them|my|the)\b|ask for\b|(?:politely )?(?:accept|decline|refuse|apologi[sz]e)\b|(?:it(?:'s| is) )?(?:due\b|about\b|for (?:my|an?|school|work)\b)|i (?:don'?t |do not )?want to (?:sound|seem|look|come across))/i;
+const HOW_START = /^(?:please |just |but |and |also )?(?:make (?:it|this|them)|keep (?:it|this|them|the)|cut (?:it|this|them)|use|in|into|to|with|without|under|within|around|about|at most|at least|max(?:imum)?|no|not|no more than|only|don'?t use|do not use|avoid|include|add|remove|leave out|i (?:want|need|'d like) (?:it|this|them)|it(?:'s| is| needs| should| has to| must)|should|must|needs? to|\d+)\b/i;
+function howTo(rest) {
+  if (words(rest) > 40 || /^(?:hi|hello|hey|dear|good (?:morning|afternoon|evening)|to whom|subject:|from:)/i.test(rest)) return false;
+  const items = rest.split(/\n+|[,;]\s*|[.!]\s+|\s+(?:and|but)\s+/).map(x => x.replace(/^\s*(?:[-*•]|\d+[.)])\s+/, '').replace(/[.!]+$/, '').trim()).filter(Boolean);
+  const how = items.map(x => HOW.test(x) || ((HOW_START.test(x) || (words(x) < 4 && !/\b(?:is|was|are|were|am|i|we|you)\b/i.test(x))) && (FORM.test(x) || LANGUAGE.test(x))));
+  return how[0] || how.filter(Boolean).length * 2 > items.length;
+}
+const shortList = rest => { const items = rest.split(/\n+|[,;]\s*|\s+(?:and|or)\s+/).filter(Boolean); return items.length > 1 && !/[.!?]\s+\S/.test(rest) && items.every(x => words(x) < 5); };
+// After a dash people often add a remark: "Improve this essay - it is for my history class".
+const REMARK = /^(?:it|it's|its|i|i'm|we|he|she|they|for|because|as|so|but|needs?|needed|must|should|by|please|my|the (?:reader|audience|client|deadline|tone)|due|not|no|applying|aimed|written|meant|intended|wanted|\d+|around|about)\b/i;
+const isTitle = s => words(s) < 9 && !/[.!?,]\s|[.!?]$/.test(s) && s.split(/\s+/).every(w => /^(?:[A-Z\d]|and$|of$|the$|a$|in$|to$|by$|for$|on$|at$)/.test(w));
+
+// Returns { ask, paste, word, gap }, or null when the whole line is the request. When a text is there but the request may stand
+// after it ("Here is my essay: … Can you check it?"), it returns { mixed: true } and nothing is taken apart.
+function splitPaste(typed) {
+  const g = clean(typed).replace(/\r/g, ''), before = unsure; let late = null;
+  for (const m of g.slice(0, 260).matchAll(/:(?=[\s"“'‘A-Za-z])\s*|\s*\n\s*|\s+(?:--?|–|—)\s+|\s+(?=["“])/g)) {
+    const ask = g.slice(0, m.index).trim(), rest = g.slice(m.index + m[0].length).trim(), said = plainStart(ask.split(/(?<=[.!?])\s+/).pop().replace(/[’‘]/g, "'"));
+    const mark = /^:/.test(m[0]) ? 'colon' : /\n/.test(m[0]) ? 'line' : /[-–—]/.test(m[0]) ? 'dash' : 'quote', coded = /[(){}=;<>[\]\\]|\n/.test(rest);
+    // "Translate this sentence: “I love you” into French": what follows the closing quotation mark belongs to the request.
+    const q = rest.match(/^["“]([^"“”]+)["”]\s*((?:into|in|to|for|as|under|with)\b[^\n]{1,60}?|[\w']+(?: [\w']+)?)?[.?!]?$/i), paste = q ? q[1].trim() : rest;
+    if (!ask || !rest || ORDERED.test(said) || howTo(rest) || isTitle(paste) || /^https?:\S+(?:\s+\S+){0,7}$/.test(rest) || (words(paste) < 3 && !coded) || (mark === 'dash' && (REMARK.test(rest) || words(rest) < 4))) continue;
+    const cut = word => { word = (word || 'text').toLowerCase(); return { ask: ask + (q && q[2] ? ' ' + q[2].trim() : ''), paste, word, gap: `{{paste the ${word} here}}` }; };
+    const hit = said.match(POINTED), noun = hit && (hit[1] || hit[2] || hit[3] || hit[4]), names = [...said.matchAll(new RegExp(`\\b${TEXTS}\\b`, 'gi'))].map(x => x[0]);
+    const these = /\b(?:these|those|(?:the )?following)(?: [\w'-]+){0,3}$/i.test(said), list = shortList(paste), asks = ACTS.some(([, re]) => re.test(said));
+    const kind = detectType(ask), needs = TYPES[kind].needs; unsure = before;
+
+    if (hit) {
+      if ((CODE.test(noun) && !coded) || (these && list && !needs)) continue; // "Fix this code: it crashes" describes the fault
+      if (!asks && !/^(?:reply|respond|answer|is|are|am|does|do|did|can|could|should|would|what|how|why|who|which|where|when|rate|help|please|need)\b|\?$/i.test(said)) {
+        const all = rest.split(/(?<=[.!?])\s+|\n+/), last = all.pop(), wish = plainStart(last);
+        if (all.length && (/\?$/.test(last) || (ACTS.some(([, re]) => re.test(wish)) && /\b(?:it|this|that|them|these|for me)\b|^\w+[.!]?$/i.test(wish)))) return { mixed: true };
+      }
+      return cut(noun);
+    }
+    if ((mark === 'dash' && !/\bthis\b/i.test(said)) || (mark === 'quote' && kind !== 'edit') || !needs || (kind === 'debug' && !coded)) continue;
+    if (!asks && !names.length && !these && !/\b(?:this|it)\b/i.test(said)) continue;
+    if (['summarize', 'extract', 'analyze'].includes(kind) && (words(paste) < (kind === 'summarize' ? 10 : 6) || (kind !== 'summarize' && !names.length && !these))) continue;
+    if (PARTS.test(said)) { if (!list && words(paste) > 11) late ||= cut(needs); continue; }
+    if (list && (/\bor\b/i.test(paste) || QUALITY.test(said) || !(['classify', 'edit'].includes(kind) || (these && kind !== 'extract')))) continue;
+    return cut(names.at(-1) || needs);
+  }
+  return late;
 }
 
 // ---------- is someone in danger?

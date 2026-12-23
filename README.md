@@ -24,18 +24,20 @@ You can copy prompts without an account.
 
 - The page has no server and never stores your key. It is kept in memory only, and is gone when you close or reload the page.
 - Your key goes from your browser straight to the company it belongs to.
-- A security rule in `index.html` lets the page connect only to the companies listed above, run only its own scripts, and load no images. The one other thing it loads is its font, from Google Fonts. Links that you click still open normally.
+- A security rule in `index.html` lets the page connect only to the companies listed above, run only scripts from its own web address, and load no images. The one other thing it loads is its font, from Google Fonts. Links that you click still open normally.
 - The key that Start free creates expires after one day and is requested with a 1 US dollar spending cap. OpenRouter lets you change both before you approve. You can delete the key in your OpenRouter settings.
 - With a paid provider, set a spending limit in your account first.
 - Never put a key in these files or in an issue.
 
 ## Good to know
 
-- **This is not for emergencies.** If a request sounds urgent, the page tells you to call for help first. It reads only English, and in our last test it noticed only about half of the emergencies. In all of them, the suggested prompt still told the AI to put getting help first.
+- **This is not for emergencies.** Written rules cannot recognise every emergency, so a line with emergency and crisis help stands above every result. If a request sounds urgent, a large notice comes on top of it. That notice reads only English and misses many: in two tests with new requests it appeared for 12 of 22 and 17 of 44 emergencies.
 - The page works out the kind of task from written rules. In a test with requests it had never seen, it was right in 60 of 85. If it guessed wrong or says that it is not sure, pick the kind of task under the search bar.
 - The ranking comes from hand-written rules in `data.js`. It is guidance, not a benchmark.
 - Models cannot search the web from this page, so check any facts and sources in their answers.
-- Text that you paste into a box is put between marks and labelled as material, so that instructions hidden in it are less likely to be followed. That lowers the risk but does not remove it.
+- Text that you paste is put between marks and labelled as material, so that instructions hidden in it are less likely to be followed. That lowers the risk but does not remove it.
+- You can paste a text straight after your request, as in "Summarise this email: …". The page then puts it into its own box, where you can check it. In a test with requests it had never seen, it separated 40 of 45 pasted texts, and it kept 34 of 35 ordinary requests whole. If it does not separate your text, use the box in the prompt instead.
+- "Tailor to my task" sends the prompt to the model without your pasted text. If the rewritten prompt has lost the marks or a line about emergencies, the page keeps the original and says why.
 
 ## Run it on your own computer
 
@@ -44,16 +46,16 @@ Download the files, keep them in one folder and open `index.html`. There is noth
 | File | What is in it |
 | --- | --- |
 | `index.html`, `style.css` | The page, its look and its security rule |
-| `reader.js` | Works out the kind of task and notices possible emergencies |
+| `reader.js` | Works out the kind of task, separates pasted text from the request and notices possible emergencies |
 | `data.js` | Task types, professions, techniques, notes and scoring rules |
-| `engine.js` | Ranks the techniques and writes the prompts |
+| `engine.js` | Ranks the techniques, writes the prompts and checks prompts that a model has rewritten |
 | `models.js` | Sign-in, API keys, model lists and calls to each company |
 | `app.js` | Everything you click |
 | `tests/` | Checks and the requests they use |
 
 ## Changing the site
 
-- Open `tests/index.html` from a web server after each change to `reader.js`, `engine.js` or `data.js`, and compare the scores.
+- Open `tests/index.html` from a web server after each change, and compare the scores. It also clicks through the real page with scripted answers. Every list called `bad` must be empty.
 - When a request is misread, fix the pattern behind it. Do not add a rule for that one sentence.
 - The rules have been adjusted to the request sets in `tests/`, so a high score there proves only that nothing broke. To measure quality, have someone else write new requests.
 - When you change a `.js` or `.css` file, raise the number after `?v=` in `index.html`. Otherwise returning visitors can get a mix of old and new files for a few minutes.

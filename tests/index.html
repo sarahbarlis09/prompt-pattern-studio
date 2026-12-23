@@ -9,15 +9,18 @@
 </head>
 <body>
 <h1>Checks</h1>
-<p>Scores for task recognition, emergencies and profession rules, and a structure check of every prompt the site can build. Run them after each change to <code>reader.js</code>, <code>engine.js</code> or <code>data.js</code>.</p>
+<p>Scores for task recognition, emergencies, profession rules and pasted text, a structure check of every prompt the site can build, and a run through the real page with scripted answers instead of a model. Run them after each change. It takes a few seconds.</p>
 <pre id="out">Running…</pre>
 <script src="requests-dev.js"></script>
 <script src="requests-held.js"></script>
 <script src="requests-third.js"></script>
+<script src="requests-pasted-dev.js"></script>
+<script src="requests-pasted-held.js"></script>
 <script src="../data.js"></script>
 <script src="../reader.js"></script>
 <script src="../engine.js"></script>
 <script src="../models.js"></script>
+<script src="page.js"></script>
 <script src="tests.js"></script>
 <script src="run.js"></script>
 </body>
