@@ -33,18 +33,20 @@ function search() {
 }
 // What the user typed into a red gap replaces it everywhere, whichever prompt type is open. Text pasted into the search bar fills its gap at once.
 const GAP = /\{\{[^{}]+\}\}/g;
+// Double curly brackets in the visitor's own request are theirs, not gaps of the page.
+const theirs = g => gapsIn([cut ? cut.ask : st.q, st.audience, st.constraints, ...Object.values(st.f)].join('\n')).includes(g);
 const typed = g => fills[g] ?? (g === cut?.gap ? cut.paste : '');
-const fill = s => s.replace(GAP, m => typed(m).trim() || m);
+const fill = s => s.replace(GAP, m => (theirs(m) ? m : typed(m).trim() || m));
 const raw = h => tailored[h.id] || h.prompts.map(plain);
 const texts = h => raw(h).map(fill);
-const openGaps = h => gapsIn(raw(h).join('\n')).filter(g => !/^\{\{answer from/.test(g));
+const openGaps = h => gapsIn(raw(h).join('\n')).filter(g => !/^\{\{answer from/.test(g) && !theirs(g));
 // A gap is {{like this}} inside the program. Visitors see and copy it as [like this]. What they typed or pasted themselves is never changed.
 const label = g => `[${g.slice(2, -2)}]`;
-const copies = h => raw(h).map(s => s.replace(GAP, g => typed(g).trim() || label(g)));
+const copies = h => raw(h).map(s => s.replace(GAP, g => (theirs(g) ? g : typed(g).trim() || label(g))));
 const joined = h => { const x = copies(h); return x.length === 1 ? x[0] : x.map((t, i) => `--- ${h.prompts[i].title}. ${h.prompts[i].when}. ---\n\n${t}`).join('\n\n\n'); };
 
 // ---------- drawing
-const shown = s => { let out = '', at = 0; for (const m of s.matchAll(GAP)) { const t = typed(m[0]).trim(); out += esc(s.slice(at, m.index)) + (t ? esc(t) : `<b>${esc(label(m[0]))}</b>`); at = m.index + m[0].length; } return out + esc(s.slice(at)); };
+const shown = s => { let out = '', at = 0; for (const m of s.matchAll(GAP)) { const t = theirs(m[0]) ? m[0] : typed(m[0]).trim(); out += esc(s.slice(at, m.index)) + (t ? esc(t) : `<b>${esc(label(m[0]))}</b>`); at = m.index + m[0].length; } return out + esc(s.slice(at)); };
 const body = (h, i) => tailored[h.id] ? shown(tailored[h.id][i]) : h.prompts[i].blocks.map(b => b.rows.map(r => r.by === h.id ? `<mark>${shown(r.t)}</mark>` : shown(r.t)).join('\n')).join('\n\n');
 function snippet(h) {
   const rows = h.prompts.flatMap(p => p.blocks.flatMap(b => b.rows)), own = h.t.add ? rows[0] : rows.find(r => r.by === h.id) || rows.find(r => /^Method:/.test(r.t));
@@ -78,7 +80,7 @@ const PRIVATE = 'Free models are run by other companies, so do not paste anythin
 function runBar(h) {
   const mine = busy?.id === h.id, m = findModel(current), sends = h.prompts.reduce((a, p) => a + (p.runs || 1), 0), line = t => `<p class="key">${t}</p>`;
   if (!m) return HOSTED ? '' : canSignIn ? `<div class="runbar"><button type="button" class="main" data-free>Start free</button><button type="button" class="link" data-keys>I have an API key</button></div>${line(`Start free signs you in to OpenRouter and runs this prompt on a free model. ${PRIVATE}`)}` : `<div class="runbar"><button type="button" class="main" data-keys>Choose a model to run this prompt</button></div>`;
-  return `<div class="runbar"><select id="runmodel" aria-label="Model">${options()}</select><button type="button" class="main" data-run="${h.id}">${mine && busy.what === 'run' ? 'Stop' : runs[h.id]?.length ? 'Run again' : 'Run'}</button><button type="button" class="link" data-tailor="${h.id}">${mine && busy.what === 'tailor' ? 'Stop' : tailored[h.id] ? 'Back to the original' : 'Tailor to my task'}</button></div>`
+  return `<div class="runbar"><select id="runmodel" aria-label="Model">${options()}</select><button type="button" class="main" data-run="${h.id}">${mine && busy.what === 'run' ? 'Stop' : runs[h.id]?.length ? 'Run again' : 'Run'}</button>${h.id === 'zero' ? '' : `<button type="button" class="link" data-tailor="${h.id}">${mine && busy.what === 'tailor' ? 'Stop' : tailored[h.id] ? 'Back to the original' : 'Tailor to my task'}</button>`}</div>`
     + (sends > 1 ? line(`Run sends ${sends} messages.`) : '') + (m.free ? line(PRIVATE) : '')
     + (h.id === 'react' || ['research', 'agent'].includes(now.type) ? line('Models cannot search the web or use tools from this page, so check every fact and source. For live results, copy the prompt into a tool that can search.') : '')
     + `<p class="msg" role="status">${esc(note[h.id] || '')}</p>`;
@@ -229,8 +231,8 @@ async function tailor(h) {
   note[h.id] = `${findModel(ref).n} is rewriting the prompt for your task…`; draw();
   try {
     for (const text of src) {
-      const r = await ask(ref, `You are a senior prompt engineer. Rewrite the prompt below so that every line names the specifics of this job. Do not carry out the prompt.\n\n<prompt_to_rewrite>\n${text}\n</prompt_to_rewrite>\n\nRules:\n- Keep the headings, their order and the technique it uses (${h.t.n}: ${h.t.what}).\n- Copy these word for word: every line with a START or END mark, the sentences that mention those marks, and the sentence about pasted text.\n- Keep every {{gap}} exactly as written, with its double braces. Do not add facts that are not in the prompt. Where a needed fact is missing, add a {{gap}} that names it.\n- Replace general wording with wording about this task: name the things to compare, check, count or avoid.\n- Remove any line that does not change the result. Do not make the prompt longer than it needs to be.\n\nReturn only the rewritten prompt, with no introduction and no code fence.`, { signal: job.ctl.signal });
-      const done = r.text.trim().replace(/^```\w*\n([\s\S]*)\n```$/, '$1'), why = r.cut ? 'was cut off at the length limit' : lost(text, done);
+      const r = await ask(ref, `You are a senior prompt engineer. Rewrite the prompt below so that every line names the specifics of this job. Do not carry out the prompt.\n\n<prompt_to_rewrite>\n${text}\n</prompt_to_rewrite>\n\nRules:\n- Keep the headings and their order. This prompt uses one technique (${h.t.n}: ${h.t.what}). Keep every numbered step and every example, in the same order. Do not add another technique or a role.\n- Copy these word for word: every line with a START or END mark, the sentences that mention those marks, and the sentence about pasted text.\n- Keep every {{gap}} exactly as written, with its double braces. Do not add facts that are not in the prompt. Where a needed fact is missing, add a {{gap}} that names it.\n- Replace general wording with wording about this task: name the things to compare, check, count or avoid.\n- Remove any line that does not change the result. Do not make the prompt longer than it needs to be.\n\nReturn only the rewritten prompt, with no introduction and no code fence.`, { signal: job.ctl.signal });
+      const done = r.text.trim().replace(/^```\w*\n([\s\S]*)\n```$/, '$1'), why = r.cut ? 'was cut off at the length limit' : lost(text, done) || drifted(h.id, text, done);
       if (why) { if (busy === job) note[h.id] = `Your original prompt is unchanged, because the rewritten one ${why}. Try again, or pick another model.`; return end(job); }
       out.push(done);
     }

@@ -98,6 +98,7 @@ function schemaFor(S, c, notes) {
 
 // Techniques that make the model write something down before the answer.
 // [what belongs in the "Working" part of the answer, whether a line or two per point is enough]. Copied passages, programs and drafts need their full length.
+const densityWord = c => (c.type === 'summarize' ? 'summary' : 'answer');
 const WORKING = {
   sc: () => ['each step with its result', true],
   cot: () => ['each step with its result', true],
@@ -110,7 +111,7 @@ const WORKING = {
   pot: () => ['the program and its output'],
   tot: c => [c.type === 'ideas' ? 'all three directions with their scores' : 'every path with its score, and why the runner-up lost', true],
   debate: () => ["each position, the objections to it and the judge's decision", true],
-  density: () => ['every version of the summary'],
+  density: c => [`every version of the ${densityWord(c)}`],
   cove: () => ['the claims you checked and what you corrected', true],
   refine: () => ['the scores, the three weakest places and their rewrites'],
 };
@@ -223,7 +224,7 @@ function compose(S, stack) {
   does('cot', ...slowly);
   does('sc', ...slowly);
   does('debate', `Let ${T.panel[0]}, ${T.panel[1]} and ${T.panel[2]} each state a position on this task.`, 'Let each one raise the strongest objection to another position, and answer the strongest objection to their own.', 'Let a neutral judge decide by one rule: which position best meets the requirements? The judge names the reason that decided it.', 'Finish the task in line with that decision.');
-  const short = c.type === 'summarize' ? 'summary' : 'answer';
+  const short = densityWord(c);
   does('density', `Write a first ${short}${clean(S.length) ? ` of ${lower1(clean(S.length))}` : ''}.`, `Find one to three important facts that are missing. Rewrite the ${short} at the same length, so that they fit.`, 'Do step 2 three times in all. Show every version and mark the one that reads best.');
   does('cove', 'Write a first draft of the answer.', 'List the factual claims in the draft. For each one, write a question that could prove it wrong.', 'Answer each question on its own, without looking back at the draft.', 'Correct every claim that did not hold up, and write the final version.');
   does('refine', 'Write a first draft of the answer.', `Score the draft from 1 to 5 against ${clean(S.success) ? 'each point under "Done when"' : 'each requirement'}, and quote its three weakest places.`, 'Rewrite those places.', 'Score it again. If any score is below 4, repeat steps 2 and 3 once.');
@@ -332,6 +333,51 @@ function lost(before, after) {
   if (gone([INLINE_TEXT, ...(before.match(/^.*\[START ([\w-]+)\] and \[END \1\].*$/gm) || [])])) return 'left out or changed the rule about pasted text';
   const held = gapsIn(a.in);
   if (held.some(g => b.out.includes(g) && !a.out.includes(g))) return 'moved pasted text out of its marks';
-  if (held.some(g => /^\{\{(?:paste|answer from)/.test(g) && !b.in.includes(g))) return 'left out the place for your text';
+  if (held.some(g => /^\{\{(?:paste|answer from|(?:good |bad )?example)/.test(g) && !b.in.includes(g))) return 'left out a place for your text or your examples';
+  return '';
+}
+
+// The words that carry each technique, in the order of its steps. They are loose on purpose: a model may reword a step, but not drop it.
+// "Method" types are read in their Method part only, because words such as "step" also turn up in requirements.
+const CUES = {
+  role: [/\byou are\b/i], meta: [/improve/i, /draft prompt/i], chain: [/step \d of 3/i], template: [/template/i], schema: [/json/i],
+  clarify: [/\bask me\b/i, /\bquestions?\b/i, /\bwait\b/i, /\bmy (?:answers?|repl)/i],
+  ground: [/\b(?:copy|quote)/i, /\bonly\b/i],
+  cot: [/step (?:at a time|by step)|(?:each|every) step/i, /\b(?:after|until|once|when)\b/i],
+  step: [/broad|general|principle|step(?:ping)? back/i, /principle|(?:that|this|the|your) answer/i],
+  l2m: [/questions|problems|parts/i, /easiest|simplest/i, /hardest|most difficult/i, /earlier|previous|before/i],
+  plan: [/\bsteps\b|\bplan\b/i, /carry out|follow|work through|\bdo\b/i, /\b(?:mark|tick|check)/i],
+  tot: [/paths?|directions?|options?|branch/i, /score|rate/i, /drop|discard|remove|cut/i, /choose|pick|develop|best/i],
+  sc: [/step (?:at a time|by step)|(?:each|every) step|final result/i, /most common|majority|after the last|until/i],
+  pot: [/python|program|script|code/i, /\brun\b/i, /output/i],
+  cove: [/draft/i, /claims?|facts?/i, /question/i, /without looking|on its own|independent|separate/i, /correct|final/i],
+  refine: [/draft/i, /score|rate/i, /rewrite|improve|fix/i, /again|repeat/i],
+  debate: [/position|view/i, /objection/i, /judge/i, /decision|decide/i],
+  density: [/first/i, /missing/i, /same length/i, /times|version/i],
+  outline: [/outline/i, /write/i, /joins?|repeat|flow/i],
+  react: [/loop/i, /thought/i, /action/i, /observation/i, /\bstop\b/i, /observed|observation/i],
+};
+const outside = text => { let open = ''; return text.split('\n').filter(l => { const m = l.match(/^\s*\[(START|END) ([\w-]+)\]\s*$/); if (m && !open && m[1] === 'START') { open = m[2]; return false; } if (m && m[1] === 'END' && m[2] === open) { open = ''; return false; } return !open; }).join('\n'); };
+const HEAD = name => new RegExp(`^[#*\\s]*${name}\\b[^\\n]*`, 'im');
+const methodOf = text => { const t = outside(text), i = t.search(HEAD('Method')); if (i < 0) return ''; const rest = t.slice(i), j = rest.search(HEAD('Output format')); return j < 0 ? rest : rest.slice(0, j); };
+// Is a rewritten prompt still the type it is named after? Returns '' or what went wrong.
+function drifted(id, before, after) {
+  const all = (text, re) => (text.match(re) || []).length, a = outside(before), b = outside(after), name = byId[id].n, role = /^[#*\s]*You are (?:an?|the)\b/im;
+  if (id !== 'role' && !role.test(a) && role.test(b)) return 'added a role, which belongs to another prompt type';
+  if (byId[id].group === 'shots') {
+    for (const re of [/^[#*\s]*(?:Good |Bad )?example\b/gim, /^[#*\s]*(?:Answer|Why it is bad)\b/gim]) if (all(before, re) !== all(after, re)) return `no longer has the examples that make it ${name}`;
+    return ['Task', 'Requirements', 'Method', 'Output format'].some(h => !HEAD(h).test(a) && HEAD(h).test(b)) ? `added parts that do not belong to ${name}` : '';
+  }
+  const gone = `left out part of what makes it ${name}`, m1 = methodOf(before), m2 = methodOf(after);
+  if (['Requirements', 'Method', 'Output format'].some(h => HEAD(h).test(a) && !HEAD(h).test(b))) return gone;
+  if (all(m2, /^\s*\d+[.)]\s/gm) < all(m1, /^\s*\d+[.)]\s/gm)) return gone;
+  const keys = id === 'schema' ? a.match(/"[^"\n]+"(?=:)/g) || [] : id === 'template' ? (a.match(/^[A-Z][^:\n]+(?=: \()/gm) || []) : [];
+  if (keys.some(k => !b.includes(k))) return gone;
+  const inMethod = !['role', 'meta', 'chain', 'template', 'schema'].includes(id); let x = inMethod ? m1 : a, y = inMethod ? m2 : b;
+  for (const re of CUES[id] || []) {
+    const p = x.match(re); if (!p) continue; // the parts of a chain do not all hold every cue
+    const q = y.match(re); if (!q) return gone;
+    x = x.slice(p.index + p[0].length); y = y.slice(q.index + q[0].length);
+  }
   return '';
 }

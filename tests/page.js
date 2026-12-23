@@ -88,7 +88,29 @@ async function checkPage() {
     if (change(given) === given) bad.push(`tailoring, ${how}: the case changes nothing`);
     if (fine ? !/One more line/.test(pre()) || !/Rewritten/.test(msg) : pre() !== was || !/is unchanged, because/.test(msg)) bad.push(`tailoring, ${how}: ${fine ? 'refused' : 'accepted'}`);
   }
-  answer = () => 'A scripted answer.'; done.tailored = `${tailored} of ${cases.length} cases`;
+  // The same button must not turn one type into another. Zero-shot has nothing to tailor, so it has no button.
+  type('Write a reply to a customer'); if ((await open('zero')).querySelector('[data-tailor]')) bad.push('Zero-shot can be tailored');
+  if (!$('[data-hit="zero"] [data-run]')) bad.push('Zero-shot cannot be run');
+  for (const [id, how, change, fine] of [
+    ['two', 'dropped an example', t => t.replace(/^Example 2\n.*\n.*\n/m, ''), false], ['two', 'kept both examples', t => t.replace('Write a reply to a customer', 'Write a short reply to a customer'), true],
+    ['cot', 'lost the steps', t => t.replace(/^1\. [\s\S]*?(?=\n\nOutput format)/m, '1. Write the reply.'), false], ['cot', 'kept the steps', t => t.replace('Work through this one step at a time', 'Work through the reply one step at a time'), true],
+    ['detail', 'became a role', t => 'You are a customer service expert.\n\n' + t, false],
+  ]) {
+    type('Write a reply to a customer'); await open(id); const pre = () => $(`[data-hit="${id}"] pre`).textContent, was = pre();
+    answer = text => change(text.match(/<prompt_to_rewrite>\n([\s\S]*)\n<\/prompt_to_rewrite>/)[1]); $(`[data-hit="${id}"] [data-tailor]`).click();
+    if (!await until(() => /Rewritten for your task|is unchanged/.test($(`[data-hit="${id}"] .msg`).textContent), `${id}, ${how}`)) continue;
+    tailored++; const msg = $(`[data-hit="${id}"] .msg`).textContent; if (fine ? !/Rewritten/.test(msg) || pre() === was : !/is unchanged, because/.test(msg) || pre() !== was) bad.push(`${id}, ${how}: ${fine ? 'refused' : 'accepted'}`);
+  }
+  // Double curly brackets in a visitor's own request are theirs: shown, copied and sent as typed, and not asked for.
+  type('Write a letter to {{customer}} about their late order');
+  for (const t of TECH) {
+    const card = await open(t.id); copied = ''; card.querySelector('.copy').click(); await wait(0);
+    if (!card.querySelector('pre').textContent.includes('{{customer}}') || !copied.includes('{{customer}}') || /\[customer\]/.test(copied + card.innerText)) bad.push(`${t.n}: changes the visitor's own brackets`);
+    if ([...card.querySelectorAll('[data-gap]')].some(x => /customer/.test(x.dataset.gap))) bad.push(`${t.n}: asks to fill in the visitor's own brackets`);
+  }
+  sent.length = 0; answer = () => 'A scripted answer.'; await open('zero'); $('[data-hit="zero"] [data-run]').click();
+  if (await until(() => sent.length, 'running a request with brackets') && sent[0] !== 'Write a letter to {{customer}} about their late order') bad.push("sends something else than the visitor's own brackets");
+  answer = () => 'A scripted answer.'; done.tailored = `${tailored} of ${cases.length + 5} cases`;
   frame.remove();
   return { done, bad: [...new Set(bad)] };
 }

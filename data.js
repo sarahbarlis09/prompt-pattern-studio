@@ -44,7 +44,7 @@ const TYPES = {
     n: 'Write something',
     role: 'an experienced writer and editor',
     view: 'You judge every sentence by whether this reader needs it.',
-    out: 'Only the finished piece, ready to use, with nothing added to it.',
+    out: 'The finished piece, ready to use.',
     do: ['Decide what the reader should take away or feel.', 'Write the piece so that every part serves that.', 'Cut any sentence that repeats another or could appear in any text on any subject.'],
     rules: ['Use concrete details from the context. Where a needed fact is missing, leave a marked gap; do not invent it.'],
     checks: ['The main point is clear from the first two sentences.'],
