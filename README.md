@@ -31,13 +31,12 @@ You can copy prompts without an account.
 
 ## Good to know
 
-- **This is not for emergencies.** Written rules cannot recognise every emergency, so a line with emergency and crisis help stands above every result. If a request sounds urgent, a large notice comes on top of it. That notice reads only English and misses many: in two tests with new requests it appeared for 12 of 22 and 17 of 44 emergencies.
 - The page works out the kind of task from written rules. In a test with requests it had never seen, it was right in 60 of 85. If it guessed wrong or says that it is not sure, pick the kind of task under the search bar.
 - The ranking comes from hand-written rules in `data.js`. It is guidance, not a benchmark.
 - Models cannot search the web from this page, so check any facts and sources in their answers.
 - Text that you paste is put between marks and labelled as material, so that instructions hidden in it are less likely to be followed. That lowers the risk but does not remove it.
 - You can paste a text straight after your request, as in "Summarise this email: …". The page then puts it into its own box, where you can check it. In a test with requests it had never seen, it separated 40 of 45 pasted texts, and it kept 34 of 35 ordinary requests whole. If it does not separate your text, use the box in the prompt instead.
-- "Tailor to my task" sends the prompt to the model without your pasted text. If the rewritten prompt has lost the marks or a line about emergencies, the page keeps the original and says why.
+- "Tailor to my task" sends the prompt to the model without your pasted text. If the rewritten prompt has lost the marks or the rule about pasted text, the page keeps the original and says why.
 
 ## Run it on your own computer
 
@@ -46,7 +45,7 @@ Download the files, keep them in one folder and open `index.html`. There is noth
 | File | What is in it |
 | --- | --- |
 | `index.html`, `style.css` | The page, its look and its security rule |
-| `reader.js` | Works out the kind of task, separates pasted text from the request and notices possible emergencies |
+| `reader.js` | Works out the kind of task and separates pasted text from the request |
 | `data.js` | Task types, professions, techniques, notes and scoring rules |
 | `engine.js` | Ranks the techniques, writes the prompts and checks prompts that a model has rewritten |
 | `models.js` | Sign-in, API keys, model lists and calls to each company |

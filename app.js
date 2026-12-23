@@ -95,23 +95,12 @@ function drawKeys() {
   if (!canSignIn) $('freenote').innerHTML = 'Start free needs the website version: <a href="https://sarahbarlis09.github.io/prompt-pattern-studio/">open it here</a>.';
   $('keymsg').textContent = '';
 }
-const ALARM = {
-  danger: '<b>If this is happening now, call your local emergency number first.</b> It is 112, 911 or 999 in many countries. Do not wait for an answer from AI.',
-  self: '<b>If you or someone else might be in danger, call your local emergency number now.</b> You can also talk to a crisis line: 988 in the US and Canada, 116 123 in the UK and Ireland, or <a href="https://findahelpline.com" target="_blank" rel="noopener">find one in your country</a>.',
-};
-// The large notice, for a request that sounds urgent. The small line about help stands in index.html above every result,
-// because no list of signs recognises every emergency.
-function drawAlarm() {
-  const kind = now.alarm, el = $('alarm');
-  el.hidden = !kind; el.className = kind; if (el.dataset.kind !== kind) { el.dataset.kind = kind; el.innerHTML = ALARM[kind] || ''; }
-}
-
 function draw() {
   document.body.classList.toggle('home', st.home);
   $('results').hidden = st.home;
   if (st.home) return;
   const type = search();
-  drawFields(type); drawAlarm();
+  drawFields(type);
   const a = document.activeElement, had = a?.id && $('list').contains(a) ? [a.id, a.selectionStart, a.selectionEnd] : null;
   $('list').innerHTML = hits.filter(h => h.first || st.all).map(card).join('');
   if (had && $(had[0])) { $(had[0]).focus({ preventScroll: true }); try { $(had[0]).setSelectionRange(had[1], had[2]); } catch { /* not a text field */ } }
@@ -235,7 +224,7 @@ async function tailor(h) {
   note[h.id] = `${findModel(ref).n} is rewriting the prompt for your task…`; draw();
   try {
     for (const text of src) {
-      const r = await ask(ref, `You are a senior prompt engineer. Rewrite the prompt below so that every line names the specifics of this job. Do not carry out the prompt.\n\n<prompt_to_rewrite>\n${text}\n</prompt_to_rewrite>\n\nRules:\n- Keep the headings, their order and the technique it uses (${h.t.n}: ${h.t.what}).\n- Copy these word for word: every line with a START or END mark, the sentences that mention those marks, and the sentences about emergencies and pasted text.\n- Keep every {{gap}} exactly as written, with its double braces. Do not add facts that are not in the prompt. Where a needed fact is missing, add a {{gap}} that names it.\n- Replace general wording with wording about this task: name the things to compare, check, count or avoid.\n- Remove any line that does not change the result. Do not make the prompt longer than it needs to be.\n\nReturn only the rewritten prompt, with no introduction and no code fence.`, { signal: job.ctl.signal });
+      const r = await ask(ref, `You are a senior prompt engineer. Rewrite the prompt below so that every line names the specifics of this job. Do not carry out the prompt.\n\n<prompt_to_rewrite>\n${text}\n</prompt_to_rewrite>\n\nRules:\n- Keep the headings, their order and the technique it uses (${h.t.n}: ${h.t.what}).\n- Copy these word for word: every line with a START or END mark, the sentences that mention those marks, and the sentence about pasted text.\n- Keep every {{gap}} exactly as written, with its double braces. Do not add facts that are not in the prompt. Where a needed fact is missing, add a {{gap}} that names it.\n- Replace general wording with wording about this task: name the things to compare, check, count or avoid.\n- Remove any line that does not change the result. Do not make the prompt longer than it needs to be.\n\nReturn only the rewritten prompt, with no introduction and no code fence.`, { signal: job.ctl.signal });
       const done = r.text.trim().replace(/^```\w*\n([\s\S]*)\n```$/, '$1'), why = r.cut ? 'was cut off at the length limit' : lost(text, done);
       if (why) { if (busy === job) note[h.id] = `Your original prompt is unchanged, because the rewritten one ${why}. Try again, or pick another model.`; return end(job); }
       out.push(done);
