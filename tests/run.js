@@ -3,6 +3,7 @@
   const result = Object.fromEntries(Object.entries(sets).map(([n, s]) => [n, scoreRequests(s)]));
   result.pastedText = { 'My own set': scorePasted(PASTED_DEV), ...(typeof PASTED_HELD === 'undefined' ? {} : { 'Independent set': scorePasted(PASTED_HELD) }) };
   result.prompts = checkPrompts();
+  result.types = checkTypes();
   result.pastedPrompts = checkPasted();
   result.rewrites = checkRewrites();
   try { result.fence = await checkFence(); } catch (e) { result.fence = 'Needs a web address, not a file: ' + e.message; }

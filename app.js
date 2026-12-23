@@ -15,7 +15,7 @@ function search() {
   document.querySelector('.line label').textContent = st.type === 'auto' && unsure ? 'Not sure what kind of task this is. Pick one:' : 'Prompts to';
   const S = briefOf(st.q, { type, f: st.f, audience: st.audience, constraints: st.constraints, syntax: 'plain', lean: true, mark });
   cut = S.cut;
-  const c = now = readBrief(S), ranked = rank(c), lead = bestFit(c, ranked), roleFits = ranked.find(r => r.id === 'role').score >= 60;
+  const c = now = readBrief(S), ranked = rank(c), lead = bestFit(c, ranked);
 
   // The best technique of each family first, so the suggestions differ in kind, then the next best overall.
   const pick = [lead];
@@ -26,7 +26,7 @@ function search() {
 
   hits = [...top, ...ranked.filter(r => !top.includes(r))].map((r, i) => {
     const t = byId[r.id];
-    return { id: r.id, t, prompts: compose(S, stackFor(r.id, roleFits)).prompts, why: reasonFor(r), first: i < top.length, best: i === 0, weak: r.score < 38 };
+    return { id: r.id, t, prompts: compose(S, stackFor(r.id)).prompts, why: reasonFor(r), first: i < top.length, best: i === 0, weak: r.score < 38 };
   });
   $('type').value = type;
   return type;
@@ -54,7 +54,7 @@ function card(h) {
   const key = [marks && `Highlighted: what ${h.t.n} adds.`, need.some(g => !typed(g).trim()) && 'Red: fill this in below.'].filter(Boolean).join(' ');
   return `<article class="hit ${h.weak ? 'weak' : ''}" data-hit="${h.id}">
     <div class="head"><h2><button type="button" data-open="${h.id}" aria-expanded="${open}">${esc(h.t.n)}</button>${h.best ? '<span>Best fit</span>' : ''}</h2><button type="button" class="copy" data-copy="${h.id}">${many ? `Copy all ${h.prompts.length}` : 'Copy'}</button></div>
-    <p class="why">${esc(h.why)}</p>
+    <p class="why">${esc(h.why)}${h.t.add ? ` <b>${esc(h.t.add)}</b>` : ''}</p>
     ${open ? `<div class="full">${h.prompts.map((p, i) => `${many ? `<div class="part"><span>${esc(p.title)}. ${esc(p.when)}.</span><button type="button" class="link" data-copy="${h.id}" data-i="${i}">Copy</button></div>` : ''}<pre>${body(h, i)}</pre>`).join('')}
       ${key ? `<p class="key">${esc(key)}</p>` : ''}
       ${need.length ? `<div class="fills">${need.map((g, i) => `<div><label for="gap-${i}">${esc(g[2].toUpperCase() + g.slice(3, -2))}</label><textarea id="gap-${i}" rows="1" data-gap="${esc(g)}">${esc(typed(g))}</textarea></div>`).join('')}</div>` : ''}

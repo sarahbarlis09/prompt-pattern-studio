@@ -51,6 +51,7 @@ option{background:var(--bg);color:var(--ink)}
 .hit h2 button:hover{text-decoration:underline;text-underline-offset:4px}
 .hit h2 span{color:var(--red);font-size:15px;margin-left:10px;white-space:nowrap}
 .why{color:var(--soft);max-width:62ch}
+.why b{font-weight:500;color:var(--ink)}
 .snip{margin-top:6px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;max-width:70ch}
 .copy{flex:none}
 .snip+.link{font-size:15px;color:var(--soft);margin-bottom:-12px}.snip+.link:hover{color:var(--ink)}
