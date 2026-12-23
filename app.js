@@ -24,9 +24,8 @@ function search() {
   const top = [lead, ...ranked.filter(r => pick.includes(r) && r !== lead)];
 
   hits = [...top, ...ranked.filter(r => !top.includes(r))].map((r, i) => {
-    const t = byId[r.id], base = t.group === 'shots' ? [r.id] : ['zero', r.id];
-    if (roleFits && !['role', 'zero', 'meta'].includes(r.id)) base.push('role');
-    return { id: r.id, t, prompts: compose(S, base).prompts, why: reasonFor(r), first: i < top.length, best: i === 0, weak: r.score < 38 };
+    const t = byId[r.id];
+    return { id: r.id, t, prompts: compose(S, stackFor(r.id, roleFits)).prompts, why: reasonFor(r), first: i < top.length, best: i === 0, weak: r.score < 38 };
   });
   $('type').value = type;
   return type;

@@ -6,7 +6,8 @@ Type what you want an AI to do. Get ready-to-use prompts, one per prompting tech
 
 ## What it does
 
-- Works out what kind of task you typed and ranks 25 prompting techniques for it, from zero-shot and few-shot to Chain-of-Thought, Tree-of-Thought, ReAct and meta-prompting. When a plain prompt is enough, it says so.
+- Works out what kind of task you typed and ranks 26 types of prompt for it, from zero-shot and few-shot to Chain-of-Thought, Tree-of-Thought, ReAct and meta-prompting.
+- Zero-shot is just your request, with nothing added. Every other type builds on it with requirements, steps and a format. When none of the special techniques fits better, the best fit is "Detailed instructions".
 - Writes a full prompt for each technique, highlights the part that the technique adds, and gives short notes, the usual mistake and the research paper where there is one.
 - Runs any prompt on a model you choose, and keeps every answer on the page so you can compare models.
 
