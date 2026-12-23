@@ -7,7 +7,7 @@ Type what you want an AI to do. Get ready-to-use prompts, one per prompting tech
 ## What it does
 
 - Works out what kind of task you typed and ranks 26 types of prompt for it, from zero-shot and few-shot to Chain-of-Thought, Tree-of-Thought, ReAct and meta-prompting.
-- Zero-shot is just your request, with nothing added. One-shot, two-shot and few-shot are your request plus one, two or three examples, which you write yourself. Every other type adds one technique, with its own steps. When none of the special techniques fits better, the best fit is "Detailed instructions".
+- Zero-shot is just your request, as one clear sentence, with nothing else added. The page corrects slips, leaves out filler and names a missing action. With a model connected, "Rephrase with AI" does it better. One-shot, two-shot and few-shot are your request plus one, two or three examples, which you write yourself. Every other type adds one technique, with its own steps. When none of the special techniques fits better, the best fit is "Detailed instructions".
 - Writes a full prompt for each technique, highlights the part that the technique adds, and gives short notes, the usual mistake and the research paper where there is one.
 - Runs any prompt on a model you choose, and keeps every answer on the page so you can compare models.
 
@@ -36,7 +36,7 @@ You can copy prompts without an account.
 - Models cannot search the web from this page, so check any facts and sources in their answers.
 - Text that you paste is put between marks and labelled as material, so that instructions hidden in it are less likely to be followed. That lowers the risk but does not remove it.
 - You can paste a text straight after your request, as in "Summarise this email: …". The page then puts it into its own box, where you can check it. In a test with requests it had never seen, it separated 40 of 45 pasted texts, and it kept 34 of 35 ordinary requests whole. If it does not separate your text, use the box in the prompt instead.
-- "Tailor to my task" sends the prompt to the model without your pasted text. If the rewritten prompt has lost the marks, the rule about pasted text or a step or example of its technique, the page keeps the original and says why. Zero-shot has no such button, because it is just your request.
+- "Tailor to my task" sends the prompt to the model without your pasted text. If the rewritten prompt has lost the marks, the rule about pasted text or a step or example of its technique, the page keeps the original and says why. For Zero-shot the button only rephrases your sentence.
 
 ## Run it on your own computer
 

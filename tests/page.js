@@ -39,7 +39,7 @@ async function checkPage() {
     if (await until(() => /scripted answer/.test($(`[data-hit="${id}"] .answers`)?.textContent || ''), `${id}: run`)) { runs++; if (sent.length !== 1 || !fenced(sent[0])) bad.push(`${id}: sends the pasted text without protection`); }
   }
   type('Write a post with three parts: intro, story, ending'); await open('zero');
-  if ($('[data-hit="zero"] pre').textContent !== 'Write a post with three parts: intro, story, ending') bad.push('an ordinary colon was read as pasted text');
+  if ($('[data-hit="zero"] pre').textContent !== 'Write a post with three parts: intro, story, ending.') bad.push('an ordinary colon was read as pasted text');
   done.pasted = `${runs} types run`;
 
   // Gaps are written [like this], on the cards, in the open prompts and in what is copied. The visitor's own brackets stay as typed.
@@ -89,8 +89,15 @@ async function checkPage() {
     if (fine ? !/One more line/.test(pre()) || !/Rewritten/.test(msg) : pre() !== was || !/is unchanged, because/.test(msg)) bad.push(`tailoring, ${how}: ${fine ? 'refused' : 'accepted'}`);
   }
   // The same button must not turn one type into another. Zero-shot has nothing to tailor, so it has no button.
-  type('Sort customer support messages by urgency'); { const card = await open('zero'); if (card.querySelector('pre').textContent !== 'Sort customer support messages by urgency' || card.querySelector('[data-gap], .marks')) bad.push('Zero-shot is more than the plain request'); }
-  type('Write a reply to a customer'); if ((await open('zero')).querySelector('[data-tailor]')) bad.push('Zero-shot can be tailored');
+  type('Sort customer support messages by urgency'); { const card = await open('zero'); if (card.querySelector('pre').textContent !== 'Sort customer support messages by urgency.' || card.querySelector('[data-gap], .marks')) bad.push('Zero-shot is more than the plain request'); }
+  for (const [how, line, fine] of [['one sentence', 'Summarise this email from the team in one sentence.', true], ['a role and a list', 'You are an expert.\n- Summarise it.', false], ['two sentences', 'Summarise this email. Be brief.', false]]) {
+    type(`Summarise this email: ${letter}`); const card = await open('zero'), was = card.querySelector('pre').textContent; if (!/Rephrase with AI/.test(card.querySelector('[data-tailor]')?.textContent)) { bad.push('Zero-shot cannot be rephrased'); break; }
+    let asked = ''; answer = text => { asked = text; return line; }; $('[data-hit="zero"] [data-tailor]').click();
+    if (!await until(() => /Rephrased|is unchanged/.test($('[data-hit="zero"] .msg').textContent), `rephrasing, ${how}`)) continue;
+    const now = $('[data-hit="zero"] pre').textContent; if (asked.includes('Hi team')) bad.push('the pasted text was sent to the model that rephrases the request');
+    if (fine ? !now.startsWith(line) || !fenced(now) : now !== was) bad.push(`rephrasing, ${how}: ${fine ? 'refused, or the pasted text was lost' : 'accepted'}`);
+  }
+  answer = () => 'A scripted answer.'; type('Write a reply to a customer'); await open('zero');
   if (!$('[data-hit="zero"] [data-run]')) bad.push('Zero-shot cannot be run');
   for (const [id, how, change, fine] of [
     ['two', 'dropped an example', t => t.replace(/^Example 2\n.*\n.*\n/m, ''), false], ['two', 'kept both examples', t => t.replace('Write a reply to a customer', 'Write a short reply to a customer'), true],
@@ -110,7 +117,7 @@ async function checkPage() {
     if ([...card.querySelectorAll('[data-gap]')].some(x => /customer/.test(x.dataset.gap))) bad.push(`${t.n}: asks to fill in the visitor's own brackets`);
   }
   sent.length = 0; answer = () => 'A scripted answer.'; await open('zero'); $('[data-hit="zero"] [data-run]').click();
-  if (await until(() => sent.length, 'running a request with brackets') && sent[0] !== 'Write a letter to {{customer}} about their late order') bad.push("sends something else than the visitor's own brackets");
+  if (await until(() => sent.length, 'running a request with brackets') && sent[0] !== 'Write a letter to {{customer}} about their late order.') bad.push("sends something else than the visitor's own brackets");
   answer = () => 'A scripted answer.'; done.tailored = `${tailored} of ${cases.length + 6} cases`;
   frame.remove();
   return { done, bad: [...new Set(bad)] };
