@@ -70,20 +70,24 @@ function options() {
 }
 function runBar(h) {
   const mine = busy?.id === h.id, msg = `<p class="msg" role="status">${esc(note[h.id] || '')}</p>`;
-  if (!allModels().length) return HOSTED ? '' : `<div class="runbar"><button type="button" class="main" data-keys>Add an API key to run this prompt</button></div>`;
+  if (!allModels().length) return HOSTED ? '' : canSignIn ? `<div class="runbar"><button type="button" class="main" data-free>Start free</button><button type="button" class="link" data-keys>I have an API key</button></div><p class="key">Start free signs you in to OpenRouter and runs this prompt on a free model.</p>` : `<div class="runbar"><button type="button" class="main" data-keys>Choose a model to run this prompt</button></div>`;
   return `<div class="runbar"><select id="runmodel" aria-label="Model">${options()}</select><button type="button" class="main" data-run="${h.id}">${mine && busy.what === 'run' ? 'Stop' : runs[h.id]?.length ? 'Run again' : 'Run'}</button><button type="button" class="link" data-tailor="${h.id}">${mine && busy.what === 'tailor' ? 'Stop' : tailored[h.id] ? 'Back to the original' : 'Tailor to my task'}</button></div>${h.id === 'react' ? '<p class="key">Models cannot search the web from this page, so a ReAct answer here may contain invented results. Use this prompt in a tool that has web search.</p>' : ''}${msg}`;
 }
 const answer = (h, a, n) => `<section class="answer"><div class="part"><span>${esc(a.model)}${a.secs ? `<i>, ${a.secs} ${a.secs === 1 ? 'second' : 'seconds'}</i>` : ''}</span><span><button type="button" class="link" data-copyans="${h.id}" data-n="${n}">Copy</button> <button type="button" class="link" data-drop="${h.id}" data-n="${n}">Remove</button></span></div>${a.steps.map((s, i) => `${a.steps.length > 1 ? `<h3>${esc(s.title)}</h3>` : ''}<div class="md" id="${a.key}-${i}">${s.text ? md(s.text) : `<p class="key">${s.state}</p>`}</div>`).join('')}</section>`;
 
 function drawModel() {
   const m = findModel(current), b = $('modelbtn');
-  b.hidden = HOSTED; b.textContent = m ? m.n.replace(/^[^:]+: /, '') : 'Add API key'; b.title = m ? `${m.n}, ${providerOf(current)}` : '';
+  b.hidden = HOSTED; b.textContent = m ? m.n.replace(/^[^:]+: /, '').replace(/,.*/, '') : 'Choose a model'; b.title = m ? `${m.n}, ${providerOf(current)}` : '';
   $('pick').hidden = !m; $('model').innerHTML = options();
 }
-function drawSlots() {
-  $('slots').innerHTML = Object.entries(PROVIDERS).map(([p, P]) => `<section class="slot"><h3>${P.n}</h3><p>${esc(P.about)}</p>${conn[p]
-    ? `<p class="ok">Connected. ${conn[p].models.length} models ready. <button type="button" class="link" data-off="${p}">Remove key</button></p>`
-    : `<label for="key-${p}">${P.n} API key</label><div class="keyrow"><input id="key-${p}" type="password" autocomplete="off" spellcheck="false" placeholder="${P.prefix}…"><button type="button" data-on="${p}">Connect</button></div>`}<p class="msg" id="msg-${p}" role="status"></p>${conn[p] ? '' : `<a href="${P.site}" target="_blank" rel="noopener">Get ${p === 'groq' ? 'a' : 'an'} ${P.n} key</a>`}</section>`).join('');
+const count = n => `${n} ${n === 1 ? 'model' : 'models'}`;
+function drawKeys() {
+  $('have').innerHTML = Object.entries(conn).map(([p, c]) => `<p class="ok">${PROVIDERS[p].n}: ${count(c.models.length)} <button type="button" class="link" data-off="${p}">Remove</button></p>`).join('');
+  $('free').hidden = !!conn.openrouter;
+  $('free').querySelector('button').hidden = !canSignIn;
+  if (!canSignIn) $('freenote').innerHTML = 'Start free needs the website version: <a href="https://sarahbarlis09.github.io/prompt-pattern-studio/">open it here</a>.';
+  const gone = Object.entries(lost);
+  $('keymsg').innerHTML = gone.map(([p, l]) => `${esc(l.why)}${l.key ? ` <button type="button" class="link" data-retry="${p}">Try again</button> <button type="button" class="link" data-off="${p}">Remove</button>` : ''}`).join('<br>');
 }
 
 function draw() {
@@ -145,6 +149,7 @@ $('list').addEventListener('click', e => {
   else if (d.tailor) tailor(hits.find(x => x.id === d.tailor));
   else if (d.run) run(hits.find(x => x.id === d.run));
   else if ('keys' in d) openKeys();
+  else if ('free' in d) goFree();
   else if (d.copyans) { const a = runs[d.copyans][+d.n]; copy(b, a.steps.length > 1 ? a.steps.map(s => `${s.title}\n\n${s.text}`).join('\n\n\n') : a.steps[0].text); }
   else if (d.drop) { const a = runs[d.drop][+d.n]; if (busy?.entry === a) busy.ctl.abort(); runs[d.drop].splice(+d.n, 1); draw(); }
 });
@@ -156,23 +161,51 @@ $('list').addEventListener('input', e => {
 $('list').addEventListener('change', e => { if (e.target.id === 'runmodel') { choose(e.target.value); drawModel(); } });
 
 // ---------- models and keys
-function openKeys() { drawSlots(); drawModel(); $('keys').showModal(); const first = Object.keys(PROVIDERS).find(p => !conn[p]); if (first && !Object.keys(conn).length) $('key-' + first).focus(); }
-async function turnOn(p) {
-  const input = $('key-' + p), btn = document.querySelector(`[data-on="${p}"]`), msg = t => { const m = $('msg-' + p); if (m) m.textContent = t; };
-  if (btn.disabled) return;
-  btn.disabled = true; btn.textContent = 'Checking…'; msg('');
-  try { await connect(p, input.value); keep.write($('remember').checked); drawSlots(); drawModel(); draw(); $('model').focus(); }
-  catch (e) { btn.disabled = false; btn.textContent = 'Connect'; msg(explain(e, p + '|')); input.focus(); }
+$('sites').innerHTML = Object.values(PROVIDERS).map(P => `<li><a href="${P.site}" target="_blank" rel="noopener">${P.n}</a>, ${P.cost}</li>`).join('');
+$('provider').innerHTML = '<option value="">Choose…</option>' + Object.entries(PROVIDERS).map(([p, P]) => `<option value="${p}">${P.n}</option>`).join('');
+const redraw = () => { drawKeys(); drawModel(); draw(); };
+function openKeys() { drawKeys(); drawModel(); $('keys').showModal(); }
+let hush;
+const toast = t => { $('toast').textContent = t; $('toast').hidden = false; clearTimeout(hush); hush = setTimeout(() => { $('toast').hidden = true; }, 7000); };
+
+// Names the company as soon as the key is typed or pasted, and asks only when the key does not say.
+function readKey() {
+  const key = cleanKey($('key').value), p = whose(key);
+  $('who').hidden = !(key.length > 11 && !p && !refuse(key));
+  $('keymsg').textContent = refuse(key) || p ? refuse(key) || `This is a key for ${PROVIDERS[p].n}.` : !$('who').hidden ? 'Several companies use keys that look like this one.' : '';
+  return refuse(key) ? '' : p || ($('who').hidden ? '' : $('provider').value);
+}
+async function turnOn() {
+  const btn = $('connect'), p = readKey(); if (btn.disabled) return;
+  if (!p) { if (refuse(cleanKey($('key').value))) return; if (!$('who').hidden) $('provider').focus(); else { $('keymsg').textContent = $('key').value.trim() ? 'That looks too short for a key. Copy it again.' : 'Paste your key first.'; $('key').focus(); } return; }
+  btn.disabled = true; btn.textContent = 'Checking…';
+  let msg = '';
+  try { const n = await connect(p, $('key').value); choose(defaultOf(p)); keep.write($('remember').checked); $('key').value = ''; $('provider').value = ''; $('who').hidden = true; redraw(); msg = `${PROVIDERS[p].n} is connected. ${n > 1 ? `Pick any of its ${n} models above.` : 'Its model is selected.'}`; $('keys').scrollTo(0, 0); $('model').focus(); }
+  catch (e) { msg = explain(e, p + '|'); }
+  btn.disabled = false; btn.textContent = 'Connect'; $('keymsg').textContent = msg;
+}
+async function restore(p, k) {
+  try { await connect(p, k); }
+  catch (e) { lost[p] = badKey(e) ? { why: `${PROVIDERS[p].n} no longer accepts the saved key.${p === 'openrouter' && canSignIn ? ' Choose Start free to get a new one.' : ' Paste a new one.'}` } : { key: k, why: `Could not connect to ${PROVIDERS[p].n} with the saved key.` }; }
+}
+async function goFree() {
+  try { await startSignIn({ ...st, fills, q: st.home ? $('q').value : st.q }, $('remember').checked); }
+  catch (e) { if (!$('keys').open) openKeys(); $('keymsg').textContent = explain(e); }
 }
 $('modelbtn').onclick = openKeys;
 $('done').onclick = () => $('keys').close();
-$('keys').addEventListener('click', e => {
+$('connect').onclick = turnOn;
+$('key').addEventListener('input', readKey);
+$('key').addEventListener('paste', () => setTimeout(() => { if (readKey()) turnOn(); }));
+$('key').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); turnOn(); } });
+$('provider').onchange = () => { if ($('provider').value) turnOn(); };
+$('keys').addEventListener('click', async e => {
   if (e.target === $('keys')) return $('keys').close();
   const d = e.target.closest('button')?.dataset; if (!d) return;
-  if (d.on) turnOn(d.on);
-  else if (d.off) { disconnect(d.off); keep.write($('remember').checked); drawSlots(); drawModel(); draw(); }
+  if ('free' in d) goFree();
+  else if (d.off) { disconnect(d.off); keep.write($('remember').checked); redraw(); }
+  else if (d.retry) { await restore(d.retry, lost[d.retry].key); if (!findModel(current) && conn[d.retry]) choose(defaultOf(d.retry)); keep.write($('remember').checked); redraw(); }
 });
-$('keys').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id.startsWith('key-')) { e.preventDefault(); turnOn(e.target.id.slice(4)); } });
 $('model').onchange = e => { choose(e.target.value); drawModel(); draw(); };
 $('remember').onchange = e => keep.write(e.target.checked);
 
@@ -214,7 +247,7 @@ async function run(h) {
       a.steps[n].state = 'Thinking…'; show();
       const input = src[jobs[n].i].replace(/\{\{answer from [^{}]+\}\}/g, m => got[m] ?? m);
       const r = await ask(ref, input, { signal: job.ctl.signal, onText: t => { a.steps[n].text = t; if (Date.now() - last > 90) { last = Date.now(); show(); } } });
-      a.steps[n].text = r.text + (r.cut ? '\n\n*The answer was cut off at the length limit.*' : ''); got[jobs[n].slot] = r.text; show();
+      a.steps[n].text = r.text + (r.cut ? '\n\n*The answer was cut off at the length limit.*' : ''); got[jobs[n].slot] = r.text; if (r.used) a.model = r.used; show();
     }
     a.secs = Math.max(1, Math.round((Date.now() - start) / 1000));
   } catch (e) {
@@ -247,14 +280,21 @@ addEventListener('claude:export', e => { if (hits.length) e.detail.setRows('#lis
 
 // ---------- start
 function boot(d) {
-  if (d && typeof d.q === 'string') { st = { ...st, ...d, f: d.f || {} }; $('q').value = d.q; }
+  if (d && typeof d.q === 'string') { const { fills: kept, ...rest } = d; st = { ...st, ...rest, f: d.f || {} }; fills = kept || {}; $('q').value = d.q; }
+  if (!st.home && location.hash !== '#prompts') history.replaceState(null, '', '#prompts');
   draw(); if (st.home && matchMedia('(hover:hover)').matches) $('q').focus();
 }
+const back = HOSTED ? null : returnFromSignIn();
 window.claude?.hot?.snapshot?.(() => ({ ...st, q: st.home ? $('q').value : st.q }));
-if (window.claude?.hot?.ready) window.claude.hot.ready(boot); else boot(window.claude?.hot?.data);
+if (window.claude?.hot?.ready) window.claude.hot.ready(boot); else boot(back?.resume || window.claude?.hot?.data);
 if (HOSTED) window.claude.use('sample').then(s => { claudeAsk = s; if (s) { current = 'claude|claude'; draw(); } }, () => {});
-else {
-  const chosen = keep.model(), { keys, remembered } = keep.read(); $('remember').checked = remembered; drawModel();
-  Promise.all(Object.entries(keys).filter(([p]) => PROVIDERS[p]).map(([p, k]) => connect(p, k).catch(() => {}))).then(() => { if (findModel(chosen)) choose(chosen); drawModel(); draw(); });
-}
+else (async () => {
+  const chosen = keep.model(), { keys, remembered } = keep.read();
+  $('remember').checked = remembered || !!back?.remember; drawModel();
+  await Promise.all(Object.entries(keys).filter(([p, k]) => PROVIDERS[p] && typeof k === 'string').map(([p, k]) => restore(p, k)));
+  if (findModel(chosen)) current = chosen; else if (Object.keys(conn)[0]) current = defaultOf(Object.keys(conn)[0]);
+  if (back) try { await finishSignIn(back); toast('You are signed in, and a free model is ready.'); } catch (e) { toast(explain(e, 'openrouter|')); }
+  if (back || Object.keys(keys).length) keep.write($('remember').checked);
+  drawModel(); draw();
+})();
 }

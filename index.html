@@ -29,14 +29,27 @@
 </main>
 
 <dialog id="keys" aria-labelledby="keys-h">
-  <h2 id="keys-h">Models</h2>
-  <p>Paste a key from either provider, then pick any of its models.</p>
-  <div id="pick" hidden><label for="model">Model to use</label><select id="model"></select></div>
-  <div id="slots"></div>
-  <label class="tick"><input type="checkbox" id="remember"> Remember my keys on this computer</label>
-  <p class="fine">Your keys go only to Groq and OpenRouter. Unless you tick the box, they are forgotten when you close this tab. Do not tick it on a shared computer.</p>
+  <h2 id="keys-h">Choose a model</h2>
+  <div id="pick" hidden><label for="model">Model to use</label><select id="model"></select><div id="have"></div></div>
+  <section id="free" class="slot">
+    <h3>New here?</h3>
+    <p>Sign in to OpenRouter and use a free model. You do not need an API key.</p>
+    <button type="button" class="main" data-free>Start free</button>
+    <p class="fine" id="freenote">You get about 50 free messages a day. Free models can be slow, and other companies run them, so do not paste anything private.</p>
+  </section>
+  <section class="slot">
+    <h3>Have an API key?</h3>
+    <label for="key">Paste it here and the page finds out which company it is from</label>
+    <div class="keyrow"><input id="key" type="password" autocomplete="off" spellcheck="false"><button type="button" id="connect">Connect</button></div>
+    <div id="who" hidden><label for="provider">Which company is this key from?</label><select id="provider"></select></div>
+    <p class="msg" id="keymsg" role="status"></p>
+    <details><summary>Where do I get a key?</summary><ul id="sites"></ul><p class="fine">A ChatGPT or Claude subscription does not include an API key. Those are billed separately, so set a spending limit first.</p></details>
+  </section>
+  <label class="tick"><input type="checkbox" id="remember"> Remember me on this computer</label>
+  <p class="fine">Your key goes only to the company it belongs to. Unless you tick the box, it is forgotten when you close this tab. Do not tick it on a shared computer.</p>
   <button type="button" id="done">Done</button>
 </dialog>
+<p id="toast" role="status" hidden></p>
 
 <script src="data.js"></script>
 <script src="engine.js"></script>
