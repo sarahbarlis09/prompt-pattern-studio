@@ -50,6 +50,8 @@ function snippet(h) {
   const rows = h.prompts.flatMap(p => p.blocks.flatMap(b => b.rows)), own = h.t.add ? rows[0] : rows.find(r => r.by === h.id) || rows.find(r => /^Method:/.test(r.t));
   return (own || rows[0]).t.replace(/^[A-Z][a-z ]+:\n/, '').replace(/^\d+\. /, '').split('\n')[0];
 }
+// Wherever START and END marks are visible, in a prompt or in an answer that contains one, this line says what they are.
+const explainMarks = text => (/\[(?:START|END) [\w-]+\]/.test(text) ? '<p class="key marks">START and END show the AI where the examples or pasted text begin and end. Leave them in when you copy the prompt.</p>' : '');
 function card(h) {
   const open = st.open === h.id, many = h.prompts.length > 1, marks = !tailored[h.id] && h.prompts.some(p => p.blocks.some(b => b.rows.some(r => r.by === h.id)));
   const need = open ? openGaps(h) : [];
@@ -59,6 +61,7 @@ function card(h) {
     <p class="why">${esc(h.why)}${h.t.add ? ` <b>${esc(h.t.add)}</b>` : ''}</p>
     ${open ? `<div class="full">${h.prompts.map((p, i) => `${many ? `<div class="part"><span>${esc(p.title)}. ${esc(p.when)}.</span><button type="button" class="link" data-copy="${h.id}" data-i="${i}">Copy</button></div>` : ''}<pre>${body(h, i)}</pre>`).join('')}
       ${key ? `<p class="key">${esc(key)}</p>` : ''}
+      ${explainMarks(raw(h).join('\n'))}
       ${need.length ? `<div class="fills">${need.map((g, i) => `<div><label for="gap-${i}">${esc(g[2].toUpperCase() + g.slice(3, -2))}</label><textarea id="gap-${i}" rows="1" data-gap="${esc(g)}">${esc(typed(g))}</textarea></div>`).join('')}</div>` : ''}
       ${runBar(h)}
       <div class="answers">${(runs[h.id] || []).map((a, n) => answer(h, a, n)).join('')}</div>
@@ -82,7 +85,7 @@ function runBar(h) {
 }
 // "Ask me first" needs somewhere to answer.
 const replyBox = (h, a, n) => (a.talk && busy?.entry !== a ? `<div class="reply"><label for="reply-${a.key}">Your answers</label><textarea id="reply-${a.key}" rows="2" data-draft="${n}" placeholder="Answer the questions, or type go to accept the suggestions">${esc(a.draft || '')}</textarea><button type="button" class="main" data-reply="${n}" data-hitid="${h.id}">Send</button></div>` : '');
-const answer = (h, a, n) => `<section class="answer"><div class="part"><span>${esc(a.model)}${a.secs ? `<i>, ${a.secs} ${a.secs === 1 ? 'second' : 'seconds'}</i>` : ''}</span><span><button type="button" class="link" data-copyans="${h.id}" data-n="${n}">Copy</button> <button type="button" class="link" data-drop="${h.id}" data-n="${n}">Remove</button></span></div>${a.steps.map((s, i) => `${a.steps.length > 1 ? `<h3>${esc(s.title)}</h3>` : ''}<div class="md" id="${a.key}-${i}">${s.text ? md(s.text) : `<p class="key">${s.state}</p>`}</div>`).join('')}${replyBox(h, a, n)}</section>`;
+const answer = (h, a, n) => `<section class="answer"><div class="part"><span>${esc(a.model)}${a.secs ? `<i>, ${a.secs} ${a.secs === 1 ? 'second' : 'seconds'}</i>` : ''}</span><span><button type="button" class="link" data-copyans="${h.id}" data-n="${n}">Copy</button> <button type="button" class="link" data-drop="${h.id}" data-n="${n}">Remove</button></span></div>${a.steps.map((s, i) => `${a.steps.length > 1 ? `<h3>${esc(s.title)}</h3>` : ''}<div class="md" id="${a.key}-${i}">${s.text ? md(s.text) : `<p class="key">${s.state}</p>`}</div>`).join('')}${explainMarks(a.steps.map(s => s.text).join('\n'))}${replyBox(h, a, n)}</section>`;
 
 function drawModel() {
   const m = findModel(current), b = $('modelbtn');

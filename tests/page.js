@@ -49,12 +49,23 @@ async function checkPage() {
     for (const t of TECH) {
       const card = await open(t.id), text = card.querySelector('.full').innerText; copied = ''; card.querySelector('.copy').click(); await wait(0); cards++;
       if (/[{]{2}|[}]{2}/.test(text + copied)) bad.push(`${t.n}, ${typed}: curly brackets`);
+      if (/show the AI where/.test(copied)) bad.push(`${t.n}: the explanation of the marks is copied with the prompt`);
       if (!copied || ![...card.querySelectorAll('pre')].every(p => copied.includes(p.textContent))) bad.push(`${t.n}, ${typed}: the copy differs from what is shown`);
       if (['one', 'two', 'few', 'contrast'].includes(t.id) && !/\[(?:good )?example/.test(copied)) bad.push(`${t.n}: the gaps for examples are not shown`);
     }
   }
   type('Improve this prompt: Write a letter to {{customer}} about their late order'); { const card = await open('detail'); card.querySelector('.copy').click(); await wait(0); if (!copied.includes('to {{customer}} about')) bad.push("changes brackets in the visitor's own text"); }
   done.gaps = `${cards} open cards`;
+  // Wherever START and END marks can be seen, the page explains them: every type in every kind of task, and in answers.
+  const shows = el => /\[(?:START|END) /.test(el.innerText), explained = el => { const x = el.querySelector('.marks'); return !!x && x.getClientRects().length > 0; };
+  let marked = 0, open26 = 0; type('Help me with the thing'); if ($('#all').textContent.startsWith('Show all')) $('#all').click();
+  for (const k of Object.keys(TYPES)) {
+    setKind(k); if ([...d.querySelectorAll('.snip')].some(shows)) bad.push(`${k}: marks in a preview, without the explanation`);
+    for (const t of TECH) { const full = (await open(t.id)).querySelector('.full'), has = shows(full); open26++; marked += has; if (has !== explained(full)) bad.push(`${k} + ${t.n}: the marks are ${has ? 'not explained' : 'explained where there are none'}`); }
+  }
+  answer = () => 'Better prompt:\n[START ab-1]\ntext\n[END ab-1]'; type('Write a haiku about snow'); await open('detail'); $('[data-hit="detail"] [data-run]').click();
+  if (await until(() => /Better prompt/.test($('[data-hit="detail"] .answers')?.textContent || '') && $('[data-hit="detail"] [data-run]').textContent !== 'Stop', 'an answer with marks') && !explained($('[data-hit="detail"] .answer'))) bad.push('marks in an answer are not explained');
+  answer = () => 'A scripted answer.'; done.marks = `${marked} of ${open26} open prompts have marks`;
 
   // 3. "Tailor to my task": the stand-in model keeps or loses each protection. A bad rewrite must not replace the original.
   const mark = /^\[(START|END) ([\w-]+)\]$/m, cases = [
