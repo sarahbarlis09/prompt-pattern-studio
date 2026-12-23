@@ -70,7 +70,7 @@ pre b{font-weight:400;color:var(--red)}
 button.main{background:var(--ink);color:var(--bg);font-weight:500}
 .fills{display:grid;gap:12px;margin-top:18px}
 .fills label{display:block;font-size:15px;margin-bottom:4px;color:var(--red)}
-.fills textarea,.runbar select,dialog select,dialog input:not([type=checkbox]){width:100%;min-height:44px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:9px 12px}
+.fills textarea,.runbar select,dialog select,dialog input{width:100%;min-height:44px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:9px 12px}
 .fills textarea{resize:vertical;field-sizing:content;max-height:300px;line-height:1.5;display:block}
 .runbar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-top:20px}
 .runbar select{flex:1 1 220px;width:auto}
@@ -81,7 +81,8 @@ button.main{background:var(--ink);color:var(--bg);font-weight:500}
 .answer h3{font-size:16px;font-weight:500;color:var(--soft);margin-top:14px}
 .md>*{margin:0 0 10px;max-width:72ch}.md>.scroll,.md>pre{max-width:none}
 .md h4{font-size:18px;font-weight:600;margin-top:16px}
-.md .li{display:flex;gap:10px;margin-bottom:5px}.md .li>span:first-child{flex:none;min-width:14px}
+.md .li{display:flex;gap:10px;margin-bottom:5px}.in1{margin-left:20px}.in2{margin-left:40px}.in3{margin-left:60px}.in4{margin-left:80px}
+.md .li>span:first-child{flex:none;min-width:14px}
 .md code{font:.93em var(--mono);background:var(--quiet);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
 .md hr{border:0;border-top:1px solid var(--line)}
 .scroll{overflow-x:auto}
@@ -100,8 +101,6 @@ dialog .msg .link{padding:2px 0;min-height:32px;margin-right:8px}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 32px);background:var(--ink);color:var(--bg);padding:12px 20px;border-radius:12px;z-index:5}
 .keyrow{display:flex;gap:8px}.keyrow button{flex:none}
 .ok{margin-top:6px;font-weight:500}.ok .link{font-weight:400;margin-left:8px}
-dialog .tick{display:flex;gap:10px;align-items:center;font-weight:400;border-top:1px solid var(--line);padding-top:16px;margin-top:10px;cursor:pointer}
-input[type=checkbox]{width:20px;height:20px;margin:0;flex:none;accent-color:var(--ink)}
 .fine{font-size:14px;color:var(--soft);margin:8px 0 18px}
 
 @media(max-width:560px){
@@ -110,4 +109,12 @@ input[type=checkbox]{width:20px;height:20px;margin:0;flex:none;accent-color:var(
  .copy{padding:8px 14px}
  pre{padding:14px;font-size:14px}
  body.home #search{padding-top:max(84px,28vh)}
+ body:not(.home) #search{padding-top:62px}
 }
+#alarm{margin:4px 0 16px;max-width:none}
+#alarm.quiet{font-size:14px;color:var(--soft)}
+#alarm.danger,#alarm.self{border:2px solid var(--red);border-radius:12px;padding:14px 18px;font-size:17px}
+#alarm b{color:var(--red);font-weight:600}
+.reply{margin:14px 0 6px}
+.reply label{display:block;font-size:15px;margin-bottom:4px}
+.reply textarea{width:100%;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:9px 12px;resize:vertical;field-sizing:content;max-height:300px;display:block;margin-bottom:8px}

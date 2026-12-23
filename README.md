@@ -6,7 +6,7 @@ Type what you want an AI to do. Get ready-to-use prompts, one per prompting tech
 
 ## What it does
 
-- Works out what kind of task you typed and ranks 25 prompting techniques for it, from zero-shot and few-shot to Chain-of-Thought, Tree-of-Thought, ReAct and meta-prompting.
+- Works out what kind of task you typed and ranks 25 prompting techniques for it, from zero-shot and few-shot to Chain-of-Thought, Tree-of-Thought, ReAct and meta-prompting. When a plain prompt is enough, it says so.
 - Writes a full prompt for each technique, highlights the part that the technique adds, and gives short notes, the usual mistake and the research paper where there is one.
 - Runs any prompt on a model you choose, and keeps every answer on the page so you can compare models.
 
@@ -17,19 +17,24 @@ You can copy prompts without an account.
 - **Start free:** sign in to [OpenRouter](https://openrouter.ai) and the page uses a free model. No API key needed. If one free model is busy, it tries another free one.
 - **Use your own API key:** paste it into the one box. The page recognises the company from how the key starts and lists its models. It works with OpenRouter, Groq, OpenAI, Anthropic, Google Gemini, xAI, DeepSeek, Mistral, Cerebras, Hugging Face and Together AI.
 - If several companies use keys that look alike, the page asks you which one it is. It never tries a key on different companies to find out.
+- Free models are run by other companies, so do not paste anything private.
 
 ## Your API key
 
-- The page has no server. Your key goes from your browser straight to the company it belongs to, and the page's code can send data only to the companies listed above. The only other thing it loads is its font, from Google Fonts.
-- Your key is forgotten when you close the tab, unless you tick "Remember me on this computer". Then it is stored, unencrypted, in that browser. Do not tick it on a shared computer.
-- The key that Start free creates has a 1 US dollar spending cap and expires after one day, or after 30 days if you ticked the box. You can delete it sooner in your OpenRouter settings.
+- The page has no server and never stores your key. It is kept in memory only, and is gone when you close or reload the page.
+- Your key goes from your browser straight to the company it belongs to.
+- A security rule in `index.html` lets the page connect only to the companies listed above, run only its own scripts, and load no images. The one other thing it loads is its font, from Google Fonts. Links that you click still open normally.
+- The key that Start free creates expires after one day and is requested with a 1 US dollar spending cap. OpenRouter lets you change both before you approve. You can delete the key in your OpenRouter settings.
 - With a paid provider, set a spending limit in your account first.
 - Never put a key in these files or in an issue.
 
 ## Good to know
 
+- **This is not for emergencies.** If a request sounds urgent, the page tells you to call for help first. It reads only English, and in our last test it noticed only about half of the emergencies. In all of them, the suggested prompt still told the AI to put getting help first.
+- The page works out the kind of task from written rules. In a test with requests it had never seen, it was right in 60 of 85. If it guessed wrong or says that it is not sure, pick the kind of task under the search bar.
 - The ranking comes from hand-written rules in `data.js`. It is guidance, not a benchmark.
 - Models cannot search the web from this page, so check any facts and sources in their answers.
+- Text that you paste into a box is put between marks and labelled as material, so that instructions hidden in it are less likely to be followed. That lowers the risk but does not remove it.
 
 ## Run it on your own computer
 
@@ -37,12 +42,17 @@ Download the files, keep them in one folder and open `index.html`. There is noth
 
 | File | What is in it |
 | --- | --- |
-| `index.html`, `style.css` | The page and its look |
-| `data.js` | Task types, techniques, notes and scoring rules |
-| `engine.js` | Reads the request, ranks the techniques and writes the prompts |
+| `index.html`, `style.css` | The page, its look and its security rule |
+| `reader.js` | Works out the kind of task and notices possible emergencies |
+| `data.js` | Task types, professions, techniques, notes and scoring rules |
+| `engine.js` | Ranks the techniques and writes the prompts |
 | `models.js` | Sign-in, API keys, model lists and calls to each company |
 | `app.js` | Everything you click |
+| `tests/` | Checks and the requests they use |
 
 ## Changing the site
 
-When you change a `.js` or `.css` file, raise the number after `?v=` in `index.html`. Otherwise returning visitors can get a mix of old and new files for a few minutes.
+- Open `tests/index.html` from a web server after each change to `reader.js`, `engine.js` or `data.js`, and compare the scores.
+- When a request is misread, fix the pattern behind it. Do not add a rule for that one sentence.
+- The rules have been adjusted to the request sets in `tests/`, so a high score there proves only that nothing broke. To measure quality, have someone else write new requests.
+- When you change a `.js` or `.css` file, raise the number after `?v=` in `index.html`. Otherwise returning visitors can get a mix of old and new files for a few minutes.

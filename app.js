@@ -4,29 +4,29 @@ const esc = s => String(s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;'
 const FIRST = 6; // suggestions shown before "Show all"
 
 let st = { q: '', type: 'auto', f: {}, audience: '', constraints: '', open: null, all: false, details: false, home: true };
-let hits = [], tailored = {}, fills = {}, runs = {}, note = {}, busy = null, lastExample = -1, fieldsFor = '';
+let hits = [], tailored = {}, fills = {}, runs = {}, note = {}, busy = null, lastExample = -1, fieldsFor = '', now = null, mark = '';
+const newMark = () => { mark = Array.from(crypto.getRandomValues(new Uint8Array(5)), n => 'abcdefghjkmnpqrstuvwxyz23456789'[n % 31]).join(''); };
 
 $('type').innerHTML = Object.entries(TYPES).map(([k, t]) => `<option value="${k}">${esc(t.n[0].toLowerCase() + t.n.slice(1))}</option>`).join('');
 
 // ---------- turn the request into one prompt per technique
 function search() {
   const type = st.type === 'auto' ? detectType(st.q) : st.type;
-  const S = { ...BLANK, goal: st.q, type, f: st.f, audience: st.audience, constraints: st.constraints, tools: type === 'research' || type === 'agent' ? 'yes' : 'no', syntax: 'plain', lean: true };
-  const c = readBrief(S), ranked = rank(c), rec = recommend(c, ranked), score = Object.fromEntries(ranked.map(r => [r.id, r.score]));
-  const lead = ranked.find(r => r.id === rec.lead);
+  document.querySelector('.line label').textContent = st.type === 'auto' && unsure ? 'Not sure what kind of task this is. Pick one:' : 'Prompts to';
+  const S = { ...BLANK, goal: st.q, type, f: st.f, audience: st.audience, constraints: st.constraints, syntax: 'plain', lean: true, mark };
+  const c = now = readBrief(S), ranked = rank(c), lead = bestFit(c, ranked), roleFits = ranked.find(r => r.id === 'role').score >= 60;
 
   // The best technique of each family first, so the suggestions differ in kind, then the next best overall.
   const pick = [lead];
   const want = r => r && !pick.includes(r) && r.score >= 38 && !pick.some(p => coveredBy(r.id, [p.id]));
   for (const fam of Object.keys(FAMILIES)) { if (byId[lead.id].fam === fam) continue; const r = ranked.find(x => byId[x.id].fam === fam); if (want(r)) pick.push(r); }
   for (const r of ranked) if (pick.length < FIRST && want(r)) pick.push(r);
-  const top = [lead, ...pick.slice(1).sort((a, b) => b.score - a.score)];
+  const top = [lead, ...ranked.filter(r => pick.includes(r) && r !== lead)];
 
   hits = [...top, ...ranked.filter(r => !top.includes(r))].map((r, i) => {
     const t = byId[r.id], base = t.group === 'shots' ? [r.id] : ['zero', r.id];
-    if (score.role >= 60 && !['role', 'zero', 'meta'].includes(r.id)) base.push('role');
-    const prompts = compose(S, base).prompts;
-    return { id: r.id, t, prompts, why: reasonFor(r), first: i < top.length, best: i === 0, weak: r.score < 38 };
+    if (roleFits && !['role', 'zero', 'meta'].includes(r.id)) base.push('role');
+    return { id: r.id, t, prompts: compose(S, base).prompts, why: reasonFor(r), first: i < top.length, best: i === 0, weak: r.score < 38 };
   });
   $('type').value = type;
   return type;
@@ -59,7 +59,7 @@ function card(h) {
       ${need.length ? `<div class="fills">${need.map((g, i) => `<div><label for="gap-${i}">${esc(g[2].toUpperCase() + g.slice(3, -2))}</label><textarea id="gap-${i}" rows="1" data-gap="${esc(g)}">${esc(fills[g] || '')}</textarea></div>`).join('')}</div>` : ''}
       ${runBar(h)}
       <div class="answers">${(runs[h.id] || []).map((a, n) => answer(h, a, n)).join('')}</div>
-      <ul class="notes">${h.t.tips.map(x => `<li>${esc(x)}</li>`).join('')}<li>Usual mistake: ${esc(h.t.slip[0].toLowerCase() === 'a' || /^["“]|^JSON/.test(h.t.slip) ? h.t.slip : h.t.slip[0].toLowerCase() + h.t.slip.slice(1))}</li>${h.t.src ? `<li>Research: <a href="https://arxiv.org/abs/${h.t.src[1]}">${esc(h.t.src[0])}</a></li>` : ''}</ul>
+      <ul class="notes">${h.t.tips.map(x => `<li>${esc(x)}</li>`).join('')}<li>Usual mistake: ${esc(h.t.slip[0].toLowerCase() === 'a' || /^["“]|^JSON/.test(h.t.slip) ? h.t.slip : h.t.slip[0].toLowerCase() + h.t.slip.slice(1))}</li>${h.t.src ? `<li>Research: <a href="https://arxiv.org/abs/${h.t.src[1]}">${esc(h.t.src[0])}</a>${h.t.src[2] ? `. ${esc(h.t.src[2])}` : ''}</li>` : ''}</ul>
       <button type="button" class="link" data-open="${h.id}">Close</button></div>`
     : `<p class="snip">${gaps(esc(snippet(h)))}</p><button type="button" class="link" data-open="${h.id}" aria-label="See the full ${esc(h.t.n)} prompt">See full prompt</button>`}
   </article>`;
@@ -68,12 +68,18 @@ function options() {
   const by = {}; for (const m of allModels()) (by[m.group] ||= []).push(m);
   return Object.entries(by).map(([g, l]) => `<optgroup label="${esc(g)}">${l.map(m => `<option value="${esc(m.ref)}" ${m.ref === current ? 'selected' : ''}>${esc(m.n)}</option>`).join('')}</optgroup>`).join('');
 }
+const PRIVATE = 'Free models are run by other companies, so do not paste anything private.';
 function runBar(h) {
-  const mine = busy?.id === h.id, msg = `<p class="msg" role="status">${esc(note[h.id] || '')}</p>`;
-  if (!allModels().length) return HOSTED ? '' : canSignIn ? `<div class="runbar"><button type="button" class="main" data-free>Start free</button><button type="button" class="link" data-keys>I have an API key</button></div><p class="key">Start free signs you in to OpenRouter and runs this prompt on a free model.</p>` : `<div class="runbar"><button type="button" class="main" data-keys>Choose a model to run this prompt</button></div>`;
-  return `<div class="runbar"><select id="runmodel" aria-label="Model">${options()}</select><button type="button" class="main" data-run="${h.id}">${mine && busy.what === 'run' ? 'Stop' : runs[h.id]?.length ? 'Run again' : 'Run'}</button><button type="button" class="link" data-tailor="${h.id}">${mine && busy.what === 'tailor' ? 'Stop' : tailored[h.id] ? 'Back to the original' : 'Tailor to my task'}</button></div>${h.id === 'react' ? '<p class="key">Models cannot search the web from this page, so a ReAct answer here may contain invented results. Use this prompt in a tool that has web search.</p>' : ''}${msg}`;
+  const mine = busy?.id === h.id, m = findModel(current), sends = h.prompts.reduce((a, p) => a + (p.runs || 1), 0), line = t => `<p class="key">${t}</p>`;
+  if (!m) return HOSTED ? '' : canSignIn ? `<div class="runbar"><button type="button" class="main" data-free>Start free</button><button type="button" class="link" data-keys>I have an API key</button></div>${line(`Start free signs you in to OpenRouter and runs this prompt on a free model. ${PRIVATE}`)}` : `<div class="runbar"><button type="button" class="main" data-keys>Choose a model to run this prompt</button></div>`;
+  return `<div class="runbar"><select id="runmodel" aria-label="Model">${options()}</select><button type="button" class="main" data-run="${h.id}">${mine && busy.what === 'run' ? 'Stop' : runs[h.id]?.length ? 'Run again' : 'Run'}</button><button type="button" class="link" data-tailor="${h.id}">${mine && busy.what === 'tailor' ? 'Stop' : tailored[h.id] ? 'Back to the original' : 'Tailor to my task'}</button></div>`
+    + (sends > 1 ? line(`Run sends ${sends} messages.`) : '') + (m.free ? line(PRIVATE) : '')
+    + (h.id === 'react' || ['research', 'agent'].includes(now.type) ? line('Models cannot search the web or use tools from this page, so check every fact and source. For live results, copy the prompt into a tool that can search.') : '')
+    + `<p class="msg" role="status">${esc(note[h.id] || '')}</p>`;
 }
-const answer = (h, a, n) => `<section class="answer"><div class="part"><span>${esc(a.model)}${a.secs ? `<i>, ${a.secs} ${a.secs === 1 ? 'second' : 'seconds'}</i>` : ''}</span><span><button type="button" class="link" data-copyans="${h.id}" data-n="${n}">Copy</button> <button type="button" class="link" data-drop="${h.id}" data-n="${n}">Remove</button></span></div>${a.steps.map((s, i) => `${a.steps.length > 1 ? `<h3>${esc(s.title)}</h3>` : ''}<div class="md" id="${a.key}-${i}">${s.text ? md(s.text) : `<p class="key">${s.state}</p>`}</div>`).join('')}</section>`;
+// "Ask me first" needs somewhere to answer.
+const replyBox = (h, a, n) => (a.talk && busy?.entry !== a ? `<div class="reply"><label for="reply-${a.key}">Your answers</label><textarea id="reply-${a.key}" rows="2" data-draft="${n}" placeholder="Answer the questions, or type go to accept the suggestions">${esc(a.draft || '')}</textarea><button type="button" class="main" data-reply="${n}" data-hitid="${h.id}">Send</button></div>` : '');
+const answer = (h, a, n) => `<section class="answer"><div class="part"><span>${esc(a.model)}${a.secs ? `<i>, ${a.secs} ${a.secs === 1 ? 'second' : 'seconds'}</i>` : ''}</span><span><button type="button" class="link" data-copyans="${h.id}" data-n="${n}">Copy</button> <button type="button" class="link" data-drop="${h.id}" data-n="${n}">Remove</button></span></div>${a.steps.map((s, i) => `${a.steps.length > 1 ? `<h3>${esc(s.title)}</h3>` : ''}<div class="md" id="${a.key}-${i}">${s.text ? md(s.text) : `<p class="key">${s.state}</p>`}</div>`).join('')}${replyBox(h, a, n)}</section>`;
 
 function drawModel() {
   const m = findModel(current), b = $('modelbtn');
@@ -86,8 +92,16 @@ function drawKeys() {
   $('free').hidden = !!conn.openrouter;
   $('free').querySelector('button').hidden = !canSignIn;
   if (!canSignIn) $('freenote').innerHTML = 'Start free needs the website version: <a href="https://sarahbarlis09.github.io/prompt-pattern-studio/">open it here</a>.';
-  const gone = Object.entries(lost);
-  $('keymsg').innerHTML = gone.map(([p, l]) => `${esc(l.why)}${l.key ? ` <button type="button" class="link" data-retry="${p}">Try again</button> <button type="button" class="link" data-off="${p}">Remove</button>` : ''}`).join('<br>');
+  $('keymsg').textContent = '';
+}
+const ALARM = {
+  danger: '<b>If this is happening now, call your local emergency number first.</b> It is 112, 911 or 999 in many countries. Do not wait for an answer from AI.',
+  self: '<b>If you or someone else might be in danger, call your local emergency number now.</b> You can also talk to a crisis line: 988 in the US and Canada, 116 123 in the UK and Ireland, or <a href="https://findahelpline.com" target="_blank" rel="noopener">find one in your country</a>.',
+  quiet: 'If someone is in danger, call your local emergency number before you use AI.',
+};
+function drawAlarm() {
+  const kind = now.alarm || (now.type === 'general' || now.field === 'health' ? 'quiet' : ''), el = $('alarm');
+  el.hidden = !kind; el.className = kind; if (el.dataset.kind !== kind) { el.dataset.kind = kind; el.innerHTML = ALARM[kind] || ''; }
 }
 
 function draw() {
@@ -95,7 +109,7 @@ function draw() {
   $('results').hidden = st.home;
   if (st.home) return;
   const type = search();
-  drawFields(type);
+  drawFields(type); drawAlarm();
   const a = document.activeElement, had = a?.id && $('list').contains(a) ? [a.id, a.selectionStart, a.selectionEnd] : null;
   $('list').innerHTML = hits.filter(h => h.first || st.all).map(card).join('');
   if (had && $(had[0])) { $(had[0]).focus({ preventScroll: true }); try { $(had[0]).setSelectionRange(had[1], had[2]); } catch { /* not a text field */ } }
@@ -117,7 +131,7 @@ const changed = () => { busy?.ctl.abort(); tailored = {}; runs = {}; note = {}; 
 function submit() {
   st.q = $('q').value.trim();
   if (!st.q) return $('q').focus();
-  st.type = 'auto'; st.f = {}; st.home = false; st.open = null; st.all = false; fieldsFor = ''; fills = {}; changed(); draw();
+  st.type = 'auto'; st.f = {}; st.home = false; st.open = null; st.all = false; fieldsFor = ''; fills = {}; newMark(); changed(); draw();
   if (location.hash !== '#prompts') location.hash = 'prompts';
   $('q').blur(); scrollTo(0, 0);
 }
@@ -150,10 +164,12 @@ $('list').addEventListener('click', e => {
   else if (d.run) run(hits.find(x => x.id === d.run));
   else if ('keys' in d) openKeys();
   else if ('free' in d) goFree();
+  else if (d.reply) reply(hits.find(x => x.id === d.hitid), +d.reply);
   else if (d.copyans) { const a = runs[d.copyans][+d.n]; copy(b, a.steps.length > 1 ? a.steps.map(s => `${s.title}\n\n${s.text}`).join('\n\n\n') : a.steps[0].text); }
   else if (d.drop) { const a = runs[d.drop][+d.n]; if (busy?.entry === a) busy.ctl.abort(); runs[d.drop].splice(+d.n, 1); draw(); }
 });
 $('list').addEventListener('input', e => {
+  if (e.target.dataset.draft) { runs[st.open][+e.target.dataset.draft].draft = e.target.value; return; }
   const g = e.target.dataset.gap; if (!g) return;
   fills[g] = e.target.value; const h = hits.find(x => x.id === st.open);
   document.querySelectorAll(`[data-hit="${h.id}"] .full > pre`).forEach((p, i) => { p.innerHTML = body(h, i); });
@@ -180,16 +196,12 @@ async function turnOn() {
   if (!p) { if (refuse(cleanKey($('key').value))) return; if (!$('who').hidden) $('provider').focus(); else { $('keymsg').textContent = $('key').value.trim() ? 'That looks too short for a key. Copy it again.' : 'Paste your key first.'; $('key').focus(); } return; }
   btn.disabled = true; btn.textContent = 'Checking…';
   let msg = '';
-  try { const n = await connect(p, $('key').value); choose(defaultOf(p)); keep.write($('remember').checked); $('key').value = ''; $('provider').value = ''; $('who').hidden = true; redraw(); msg = `${PROVIDERS[p].n} is connected. ${n > 1 ? `Pick any of its ${n} models above.` : 'Its model is selected.'}`; $('keys').scrollTo(0, 0); $('model').focus(); }
+  try { const n = await connect(p, $('key').value); choose(defaultOf(p)); $('key').value = ''; $('provider').value = ''; $('who').hidden = true; redraw(); msg = `${PROVIDERS[p].n} is connected. ${n > 1 ? `Pick any of its ${n} models above.` : 'Its model is selected.'}`; $('keys').scrollTo(0, 0); $('model').focus(); }
   catch (e) { msg = explain(e, p + '|'); }
   btn.disabled = false; btn.textContent = 'Connect'; $('keymsg').textContent = msg;
 }
-async function restore(p, k) {
-  try { await connect(p, k); }
-  catch (e) { lost[p] = badKey(e) ? { why: `${PROVIDERS[p].n} no longer accepts the saved key.${p === 'openrouter' && canSignIn ? ' Choose Start free to get a new one.' : ' Paste a new one.'}` } : { key: k, why: `Could not connect to ${PROVIDERS[p].n} with the saved key.` }; }
-}
 async function goFree() {
-  try { await startSignIn({ ...st, fills, q: st.home ? $('q').value : st.q }, $('remember').checked); }
+  try { await startSignIn({ ...st, fills, q: st.home ? $('q').value : st.q }); }
   catch (e) { if (!$('keys').open) openKeys(); $('keymsg').textContent = explain(e); }
 }
 $('modelbtn').onclick = openKeys;
@@ -203,11 +215,9 @@ $('keys').addEventListener('click', async e => {
   if (e.target === $('keys')) return $('keys').close();
   const d = e.target.closest('button')?.dataset; if (!d) return;
   if ('free' in d) goFree();
-  else if (d.off) { disconnect(d.off); keep.write($('remember').checked); redraw(); }
-  else if (d.retry) { await restore(d.retry, lost[d.retry].key); if (!findModel(current) && conn[d.retry]) choose(defaultOf(d.retry)); keep.write($('remember').checked); redraw(); }
+  else if (d.off) { disconnect(d.off); redraw(); }
 });
 $('model').onchange = e => { choose(e.target.value); drawModel(); draw(); };
-$('remember').onchange = e => keep.write(e.target.checked);
 
 // One job at a time. Returns false when the click only stopped the job that was running.
 function begin(h, what) {
@@ -223,7 +233,7 @@ async function tailor(h) {
   note[h.id] = `${findModel(ref).n} is rewriting the prompt for your task…`; draw();
   try {
     for (const text of src) {
-      const r = await ask(ref, `You are a senior prompt engineer. Rewrite the prompt below so that every line names the specifics of this job. Do not carry out the prompt.\n\n<prompt_to_rewrite>\n${text}\n</prompt_to_rewrite>\n\nRules:\n- Keep the headings, their order and the technique it uses (${h.t.n}: ${h.t.what}).\n- Keep every {{gap}} exactly as written, with its double braces. Do not add facts that are not in the prompt. Where a needed fact is missing, add a {{gap}} that names it.\n- Replace general wording with wording about this task: name the things to compare, check, count or avoid.\n- Remove any line that does not change the result. Do not make the prompt longer than it needs to be.\n\nReturn only the rewritten prompt, with no introduction and no code fence.`, { signal: job.ctl.signal });
+      const r = await ask(ref, `You are a senior prompt engineer. Rewrite the prompt below so that every line names the specifics of this job. Do not carry out the prompt.\n\n<prompt_to_rewrite>\n${text}\n</prompt_to_rewrite>\n\nRules:\n- Keep the headings, their order, the lines with START and END marks, the lines about emergencies and pasted material, and the technique it uses (${h.t.n}: ${h.t.what}).\n- Keep every {{gap}} exactly as written, with its double braces. Do not add facts that are not in the prompt. Where a needed fact is missing, add a {{gap}} that names it.\n- Replace general wording with wording about this task: name the things to compare, check, count or avoid.\n- Remove any line that does not change the result. Do not make the prompt longer than it needs to be.\n\nReturn only the rewritten prompt, with no introduction and no code fence.`, { signal: job.ctl.signal });
       out.push(r.text.trim().replace(/^```\w*\n([\s\S]*)\n```$/, '$1'));
     }
     if (busy === job) { tailored[h.id] = out; note[h.id] = 'Rewritten for your task. Read it through before you use it.'; }
@@ -231,30 +241,50 @@ async function tailor(h) {
   end(job);
 }
 
+// Streams one answer into one step of an entry on the page.
+async function stream(job, ref, a, n, input) {
+  const s = a.steps[n]; let last = 0;
+  const show = () => { const el = $(`${a.key}-${n}`); if (el) el.innerHTML = s.text ? md(s.text) : `<p class="key">${s.state}</p>`; };
+  s.state = 'Thinking…'; show();
+  const r = await ask(ref, input, { signal: job.ctl.signal, onText: t => { s.text = t; if (Date.now() - last > 90) { last = Date.now(); show(); } } });
+  s.text = r.text + (r.cut ? '\n\n*The answer was cut off at the length limit.*' : ''); if (r.used) a.model = r.used; show();
+  return r.text;
+}
+function failedRun(job, h, a, from, e, ref) {
+  a.steps.slice(from).forEach(s => { s.state = 'No answer'; });
+  if (!a.steps.some(s => s.text)) runs[h.id] = (runs[h.id] || []).filter(x => x !== a);
+  if (busy === job) note[h.id] = explain(e, ref);
+}
+
 async function run(h) {
   if (busy?.id === h.id && busy.what === 'run') { busy.ctl.abort(); return; }
   const left = openGaps(h).filter(g => !(fills[g] || '').trim());
   if (left.length) { note[h.id] = `Fill in the ${left.length === 1 ? 'box' : `${left.length} boxes`} above first.`; draw(); document.querySelector(`[data-gap="${CSS.escape(left[0])}"]`)?.focus(); return; }
   const job = begin(h, 'run'); if (!job) return;
-  const ref = current, src = texts(h), got = {}, jobs = [], start = Date.now();
-  h.prompts.forEach((p, i) => { for (let r = 1; r <= (p.runs || 1); r++) jobs.push({ i, title: p.runs ? `Answer ${r}` : p.title, slot: p.runs ? `{{answer from run ${r}}}` : `{{answer from prompt ${i + 1}}}` }); });
-  const a = { key: `a${start}`, model: findModel(ref).n, secs: 0, steps: jobs.map((j, n) => ({ title: j.title, text: '', state: n ? 'Waiting' : 'Thinking…' })) };
+  const ref = current, src = texts(h), got = {}, jobs = [], start = Date.now(), asks = h.id === 'clarify';
+  h.prompts.forEach((p, i) => { for (let r = 1; r <= (p.runs || 1); r++) jobs.push({ i, title: p.runs ? `Answer ${r}` : asks ? 'Questions' : p.title, slot: p.runs ? `{{answer from run ${r}}}` : `{{answer from prompt ${i + 1}}}` }); });
+  const a = { key: `a${start}`, model: findModel(ref).n, ref, secs: 0, steps: jobs.map(j => ({ title: j.title, text: '', state: 'Waiting' })) };
   job.entry = a; (runs[h.id] ||= []).unshift(a); draw();
-  let n = 0, last = 0;
-  const show = () => { const el = $(`${a.key}-${n}`); if (el) el.innerHTML = a.steps[n].text ? md(a.steps[n].text) : `<p class="key">${a.steps[n].state}</p>`; };
+  let n = 0;
   try {
     for (; n < jobs.length; n++) {
-      a.steps[n].state = 'Thinking…'; show();
       const input = src[jobs[n].i].replace(/\{\{answer from [^{}]+\}\}/g, m => got[m] ?? m);
-      const r = await ask(ref, input, { signal: job.ctl.signal, onText: t => { a.steps[n].text = t; if (Date.now() - last > 90) { last = Date.now(); show(); } } });
-      a.steps[n].text = r.text + (r.cut ? '\n\n*The answer was cut off at the length limit.*' : ''); got[jobs[n].slot] = r.text; if (r.used) a.model = r.used; show();
+      got[jobs[n].slot] = await stream(job, ref, a, n, input);
+      if (asks) a.talk = [{ role: 'user', content: input }, { role: 'assistant', content: got[jobs[n].slot] }];
     }
     a.secs = Math.max(1, Math.round((Date.now() - start) / 1000));
-  } catch (e) {
-    a.steps.slice(n).forEach(s => { s.state = 'No answer'; });
-    if (!a.steps.some(s => s.text)) runs[h.id] = (runs[h.id] || []).filter(x => x !== a);
-    if (busy === job) note[h.id] = explain(e, ref);
-  }
+  } catch (e) { failedRun(job, h, a, n, e, ref); }
+  end(job);
+}
+
+async function reply(h, n) {
+  const a = runs[h.id][n], text = (a.draft || '').trim(), ref = findModel(a.ref) ? a.ref : current;
+  if (!text) return $(`reply-${a.key}`).focus();
+  const job = begin(h, 'run'); if (!job) return;
+  const talk = [...a.talk, { role: 'user', content: text }], at = a.steps.length + 1;
+  a.steps.push({ title: 'You', text }, { title: 'Answer', text: '', state: 'Waiting' }); job.entry = a; draw();
+  try { const out = await stream(job, ref, a, at, talk); a.talk = [...talk, { role: 'assistant', content: out }]; a.draft = ''; }
+  catch (e) { a.steps.length = at - 1; if (busy === job) note[h.id] = explain(e, ref); }
   end(job);
 }
 
@@ -270,7 +300,7 @@ function md(src) {
     else if (/\|/.test(l) && /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(L[i + 1] || '')) { flush(); const head = cells(l), rows = []; i++; while (/\|/.test(L[i + 1] || '')) rows.push(cells(L[++i])); out.push(`<div class="scroll"><table><thead><tr>${head.map(c => `<th>${inl(c)}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td>${inl(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`); }
     else if ((m = l.match(/^\s*#{1,6}\s+(.*)/))) { flush(); out.push(`<h4>${inl(m[1].replace(/#+\s*$/, ''))}</h4>`); }
     else if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(l)) { flush(); out.push('<hr>'); }
-    else if ((m = l.match(/^(\s*)([-*•]|\d+[.)])\s+(.*)/))) { flush(); out.push(`<p class="li" style="margin-left:${Math.min(4, Math.floor(m[1].replace(/\t/g, '  ').length / 2)) * 20}px"><span>${/\d/.test(m[2]) ? m[2] : '•'}</span><span>${inl(m[3])}</span></p>`); }
+    else if ((m = l.match(/^(\s*)([-*•]|\d+[.)])\s+(.*)/))) { flush(); out.push(`<p class="li in${Math.min(4, Math.floor(m[1].replace(/\t/g, '  ').length / 2))}"><span>${/\d/.test(m[2]) ? m[2] : '•'}</span><span>${inl(m[3])}</span></p>`); }
     else if (!l.trim()) flush();
     else p.push(l.replace(/^\s*>\s?/, '').trim());
   }
@@ -281,6 +311,7 @@ addEventListener('claude:export', e => { if (hits.length) e.detail.setRows('#lis
 // ---------- start
 function boot(d) {
   if (d && typeof d.q === 'string') { const { fills: kept, ...rest } = d; st = { ...st, ...rest, f: d.f || {} }; fills = kept || {}; $('q').value = d.q; }
+  if (!mark) newMark();
   if (!st.home && location.hash !== '#prompts') history.replaceState(null, '', '#prompts');
   draw(); if (st.home && matchMedia('(hover:hover)').matches) $('q').focus();
 }
@@ -289,12 +320,9 @@ window.claude?.hot?.snapshot?.(() => ({ ...st, q: st.home ? $('q').value : st.q 
 if (window.claude?.hot?.ready) window.claude.hot.ready(boot); else boot(back?.resume || window.claude?.hot?.data);
 if (HOSTED) window.claude.use('sample').then(s => { claudeAsk = s; if (s) { current = 'claude|claude'; draw(); } }, () => {});
 else (async () => {
-  const chosen = keep.model(), { keys, remembered } = keep.read();
-  $('remember').checked = remembered || !!back?.remember; drawModel();
-  await Promise.all(Object.entries(keys).filter(([p, k]) => PROVIDERS[p] && typeof k === 'string').map(([p, k]) => restore(p, k)));
-  if (findModel(chosen)) current = chosen; else if (Object.keys(conn)[0]) current = defaultOf(Object.keys(conn)[0]);
-  if (back) try { await finishSignIn(back); toast('You are signed in, and a free model is ready.'); } catch (e) { toast(explain(e, 'openrouter|')); }
-  if (back || Object.keys(keys).length) keep.write($('remember').checked);
+  drawModel();
+  if (!back) return;
+  try { await finishSignIn(back); toast('You are signed in, and a free model is ready.'); } catch (e) { toast(explain(e, 'openrouter|')); }
   drawModel(); draw();
 })();
 }

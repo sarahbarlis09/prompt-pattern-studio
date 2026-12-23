@@ -48,28 +48,16 @@ const PROVIDERS = {
 for (const P of Object.values(PROVIDERS)) { P.auth ||= bearer; P.models ||= '/models'; P.kind ||= 'chat'; }
 const FREE_FIRST = [/nemotron.*ultra/, /glm-/, /intellect/, /gemma.*31b/, /gemma/]; // free models, strongest first
 
-// Limit this page to the companies it is meant to talk to.
-if (!HOSTED) {
-  const hosts = new Set(Object.values(PROVIDERS).flatMap(P => [P.base, P.check]).filter(u => /^https/.test(u)).map(u => new URL(u).origin)), m = document.createElement('meta');
-  m.httpEquiv = 'Content-Security-Policy';
-  m.content = `connect-src ${[...hosts].join(' ')}; object-src 'none'; base-uri 'none'`;
-  document.head.append(m);
-}
+// Which addresses this page may contact is fixed in index.html. tests/ checks that both lists agree.
 
+// Keys live in this variable and nowhere else. A browser shares its storage between all sites on one address,
+// so a stored key could be read by any other page there.
 const conn = {};      // provider -> { key, models }
-const lost = {};      // provider -> { key, why }: a saved key that did not connect this time
 let claudeAsk = null; // set on claude.ai when the viewer allows it
 let current = '';     // "provider|model id"
 
 const box = (s, k, v) => { try { const b = window[s]; if (v === undefined) return JSON.parse(b.getItem(k)); if (v === null) b.removeItem(k); else b.setItem(k, JSON.stringify(v)); return true; } catch { return null; } };
-const keep = {
-  read() { for (const s of ['sessionStorage', 'localStorage']) { const v = box(s, 'pps-keys'); if (v && typeof v === 'object') return { keys: v, remembered: s === 'localStorage' }; } return { keys: {}, remembered: false }; },
-  write(remember) {
-    const keys = Object.fromEntries([...Object.entries(lost), ...Object.entries(conn)].filter(([, c]) => c.key).map(([p, c]) => [p, c.key])), any = Object.keys(keys).length;
-    box('sessionStorage', 'pps-keys', any && !remember ? keys : null); box('localStorage', 'pps-keys', any && remember ? keys : null);
-  },
-  model(v) { return v === undefined ? box('localStorage', 'pps-chosen') || '' : box('localStorage', 'pps-chosen', v); },
-};
+for (const b of ['sessionStorage', 'localStorage']) for (const k of ['pps-keys', 'pps-chosen', 'pps-model']) box(b, k, null); // keys that earlier versions stored
 
 class ApiError extends Error { constructor(status, detail, wait) { super(detail || String(status)); this.status = status; this.detail = detail; this.wait = wait; } }
 const short = (d, key) => String(d ?? '').replaceAll(key || '\u0000', '(key)').replace(/\s+/g, ' ').trim().slice(0, 220);
@@ -99,12 +87,12 @@ async function connect(p, input) {
   if (P.check) await get(P.check);
   const models = P.list(await get(P.models)).map(m => ({ group: P.n, ...m }));
   if (!models.length) throw new ApiError(0, `${P.n} accepted the key but lists no chat models for it.`);
-  conn[p] = { key, models }; delete lost[p];
+  conn[p] = { key, models };
   return models.length;
 }
 const defaultOf = p => { const l = conn[p].models; return `${p}|${(PROVIDERS[p].prefer.map(x => l.find(m => x.test(m.id))).find(Boolean) || l[0]).id}`; };
-function disconnect(p) { delete conn[p]; delete lost[p]; if (!findModel(current)) { const q = Object.keys(conn)[0]; current = q ? defaultOf(q) : ''; } }
-function choose(ref) { current = ref; keep.model(ref); }
+function disconnect(p) { delete conn[p]; if (!findModel(current)) { const q = Object.keys(conn)[0]; current = q ? defaultOf(q) : ''; } }
+function choose(ref) { current = ref; }
 
 const allModels = () => [...(claudeAsk ? [{ ref: 'claude|claude', n: 'Claude', group: 'Claude' }] : []), ...Object.entries(conn).flatMap(([p, c]) => c.models.map(m => ({ ...m, ref: `${p}|${m.id}` })))];
 const findModel = ref => allModels().find(m => m.ref === ref);
@@ -113,12 +101,12 @@ const providerOf = ref => PROVIDERS[ref.split('|')[0]]?.n || 'Claude';
 // ---------- Start free: the visitor signs in to OpenRouter, which gives this page a key of their own
 const canSignIn = !HOSTED && /^https?:$/.test(location.protocol) && !!window.crypto?.subtle;
 const b64 = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-async function startSignIn(resume, remember) {
+async function startSignIn(resume) {
   const verifier = b64(crypto.getRandomValues(new Uint8Array(48))), state = b64(crypto.getRandomValues(new Uint8Array(18)));
-  if (!box('sessionStorage', 'pps-signin', { verifier, state, remember, resume })) throw new ApiError(0, 'This browser blocks the storage that sign-in needs. Allow it for this page, or paste an API key instead.');
+  if (!box('sessionStorage', 'pps-signin', { verifier, state, resume })) throw new ApiError(0, 'This browser blocks the storage that sign-in needs. Allow it for this page, or paste an API key instead.');
   const challenge = b64(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
   // A spending cap and an end date, in case the account has credits or the key is left behind.
-  location.assign('https://openrouter.ai/auth?' + new URLSearchParams({ callback_url: location.origin + location.pathname, code_challenge: challenge, code_challenge_method: 'S256', state, key_label: 'Prompt pattern studio', limit: '1', expiration: remember ? '30-days' : '1-day' }));
+  location.assign('https://openrouter.ai/auth?' + new URLSearchParams({ callback_url: location.origin + location.pathname, code_challenge: challenge, code_challenge_method: 'S256', state, key_label: 'Prompt pattern studio', limit: '1', expiration: '1-day' }));
 }
 // Runs once at load. Takes the one-time code out of the address bar straight away.
 function returnFromSignIn() {
@@ -126,7 +114,7 @@ function returnFromSignIn() {
   if (!saved) return null;
   box('sessionStorage', 'pps-signin', null);
   if (q.has('code') || q.has('error') || q.has('state')) history.replaceState(null, '', location.pathname);
-  return { resume: saved.resume, remember: !!saved.remember, verifier: saved.verifier, code: q.get('state') === saved.state ? q.get('code') : null };
+  return { resume: saved.resume, verifier: saved.verifier, code: q.get('state') === saved.state ? q.get('code') : null };
 }
 async function finishSignIn({ code, verifier }) {
   if (!code) throw new ApiError(0, 'Sign-in was not finished. Choose Start free to try again.');
@@ -137,7 +125,7 @@ async function finishSignIn({ code, verifier }) {
 }
 
 // ---------- asking a model: each company has its own request and its own way of streaming the answer
-const user = t => [{ role: 'user', content: t }];
+const user = t => (Array.isArray(t) ? t : [{ role: 'user', content: t }]); // one message, or a conversation
 const KINDS = {
   chat: {
     url: P => P.base + '/chat/completions',
@@ -145,7 +133,7 @@ const KINDS = {
     read: j => { const c = j.choices?.[0], x = c?.delta?.content; return { add: Array.isArray(x) ? x.filter(y => y.type === 'text').map(y => y.text).join('') : x, cut: c?.finish_reason === 'length', used: j.model }; },
   },
   responses: {
-    url: P => P.base + '/responses', body: (m, t) => ({ model: m.id, input: t, stream: true, store: false }),
+    url: P => P.base + '/responses', body: (m, t) => ({ model: m.id, input: user(t), stream: true, store: false }),
     read: j => ({ add: j.type === 'response.output_text.delta' ? j.delta : '', cut: j.type === 'response.incomplete' && j.response?.incomplete_details?.reason !== 'content_filter', no: j.response?.incomplete_details?.reason === 'content_filter', err: j.type === 'response.failed' ? j.response?.error?.message || 'The answer failed.' : j.type === 'error' ? j.message : '' }),
   },
   anthropic: {
@@ -153,7 +141,7 @@ const KINDS = {
     read: j => ({ add: j.type === 'content_block_delta' && j.delta?.type === 'text_delta' ? j.delta.text : '', cut: j.type === 'message_delta' && j.delta?.stop_reason === 'max_tokens', no: j.delta?.stop_reason === 'refusal' }),
   },
   gemini: {
-    url: (P, m) => `${P.base}/models/${encodeURIComponent(m.id)}:streamGenerateContent?alt=sse`, body: (m, t) => ({ contents: [{ role: 'user', parts: [{ text: t }] }] }),
+    url: (P, m) => `${P.base}/models/${encodeURIComponent(m.id)}:streamGenerateContent?alt=sse`, body: (m, t) => ({ contents: user(t).map(x => ({ role: x.role === 'assistant' ? 'model' : 'user', parts: [{ text: x.content }] })) }),
     read: j => { const c = j.candidates?.[0]; return { add: (c?.content?.parts || []).filter(p => !p.thought).map(p => p.text || '').join(''), cut: c?.finishReason === 'MAX_TOKENS', no: !!j.promptFeedback?.blockReason || c?.finishReason === 'SAFETY' }; },
   },
 };

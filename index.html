@@ -2,12 +2,13 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://openrouter.ai https://api.groq.com https://api.openai.com https://api.anthropic.com https://generativelanguage.googleapis.com https://api.x.ai https://api.deepseek.com https://api.mistral.ai https://api.cerebras.ai https://router.huggingface.co https://huggingface.co https://api.together.xyz; base-uri 'none'; form-action 'none'">
 <title>Prompt pattern studio</title>
 <meta name="claude:search" content="A prompt generator that looks like a search engine homepage: one bar in the middle of an empty page. You type what you want an AI to do and it lists ready-to-copy prompts, one per prompting technique, best fit first, each with a reason and short notes. Covers zero-shot, one-shot, two-shot, few-shot, Chain-of-Thought, Tree-of-Thought, ReAct, meta-prompting and more. Also known as a prompt builder or prompt finder.">
 <meta name="description" content="Type what you want an AI to do and get ready-to-use prompts, one per prompting technique, best fit first.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Spline+Sans:wght@400;500;600&family=Spline+Sans+Mono&display=swap">
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=3">
 </head>
 <body class="home">
 <button type="button" id="modelbtn" hidden></button>
@@ -23,6 +24,7 @@
 <main id="results" hidden>
   <p class="line"><label for="type">Prompts to</label> <select id="type"></select> <button type="button" class="link" id="more-details" aria-expanded="false" aria-controls="details">Add details</button></p>
   <div id="details" hidden></div>
+  <div id="alarm" role="alert" hidden></div>
   <p id="say" role="status"></p>
   <div id="list"></div>
   <button type="button" id="all"></button>
@@ -45,15 +47,15 @@
     <p class="msg" id="keymsg" role="status"></p>
     <details><summary>Where do I get a key?</summary><ul id="sites"></ul><p class="fine">A ChatGPT or Claude subscription does not include an API key. Those are billed separately, so set a spending limit first.</p></details>
   </section>
-  <label class="tick"><input type="checkbox" id="remember"> Remember me on this computer</label>
-  <p class="fine">Your key goes only to the company it belongs to. Unless you tick the box, it is forgotten when you close this tab. Do not tick it on a shared computer.</p>
+  <p class="fine">Your key goes only to the company it belongs to. The page never stores it, so it is forgotten when you close or reload the page.</p>
   <button type="button" id="done">Done</button>
 </dialog>
 <p id="toast" role="status" hidden></p>
 
-<script src="data.js?v=2"></script>
-<script src="engine.js?v=2"></script>
-<script src="models.js?v=2"></script>
-<script src="app.js?v=2"></script>
+<script src="data.js?v=3"></script>
+<script src="reader.js?v=3"></script>
+<script src="engine.js?v=3"></script>
+<script src="models.js?v=3"></script>
+<script src="app.js?v=3"></script>
 </body>
 </html>
