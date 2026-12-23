@@ -4,7 +4,6 @@
   result.pastedText = { 'My own set': scorePasted(PASTED_DEV), ...(typeof PASTED_HELD === 'undefined' ? {} : { 'Independent set': scorePasted(PASTED_HELD) }) };
   result.prompts = checkPrompts();
   result.types = checkTypes();
-  result.tailoredTypes = checkTailored();
   result.sentences = checkSentences();
   result.pastedPrompts = checkPasted();
   result.rewrites = checkRewrites();

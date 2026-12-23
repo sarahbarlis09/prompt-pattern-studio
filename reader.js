@@ -289,62 +289,28 @@ function splitPaste(typed) {
 }
 
 // ---------- the request as one clear sentence, for Zero-shot (Sarah, 23 December 2026)
-// Slips are corrected, filler goes, a missing action is named, and the details stand in the same sentence. Nothing else changes:
-// long requests, several lines, code and requests that contain a text stay as typed.
-const HELLO = /^(?:(?:hi|hello|hey|ok|okay|so|well|yo|quick question|urgent|good (?:morning|afternoon|evening))\b(?: there| all| everyone)?[ ,.!:-]+|(?:please|pls|plz|kindly)\b[ ,]*)/i;
-const ASKED = /^(?:(?:can|could|will|would) (?:you|u|someone|anyone)(?: please| pls| maybe| perhaps| just| also| be able to)*|i(?:'d| would) like you to|i (?:need|want) you to)\s+/i;
-const VERBAL = /^(?:help|reply|respond|answer|let|say|ask|use|add|remove|keep|cut|read|play|act|imagine|prove|count|split|solve|convince|invite|thank|estimate|simulate|remind|guess|pretend|continue|finish|complete)\b/i;
-const QUESTION = /^(?:what|which|who|whom|whose|when|where|why|how|is|are|am|do(?= (?:i|you|we|they|people|all|any|most)\b)|does|did|can|could|should|would|was|were|may|shall)\b/i;
-const SETTLED = /^(?:an?|the|my|our|your|his|her|their|its|this|that|these|those|some|any|every|each|no|more|\d+|one|two|three|four|five|six|seven|eight|nine|ten|twelve|twenty)\b/i;
-const UNCOUNTED = /\b(?:copy|feedback|lyrics|minutes|vows|dialogue|content|info|information|code|homework|research|advice|help|text|instructions|terms|software|music|python|javascript|sql|html|css)$/i;
-const doable = s => ACTS.some(([, re]) => re.test(s)) || VERBAL.test(s);
-function clearOne(s, type, alone) {
-  let t = s.trim(), was, asked = false, named = false;
+// Only slips, filler, capitals and the end of the sentence change, and details join the sentence. The rest stays as typed: rules that
+// go further can change what a person means. Long requests, several lines, code and quotations are left alone.
+const HELLO = /^(?:(?:hi|hello|hey|ok|okay|so|well|yo|quick question|good (?:morning|afternoon|evening))\b(?: there| all| everyone)?[ ,.!:-]+|(?:please|pls|plz|kindly)\b[ ,]*)/i;
+const ASKED = /^(?:can|could|will|would) (?:you|u|someone|anyone)(?: please| pls| maybe| just)*\s+/i;
+const QUESTION = /^(?:what|which|who|whom|whose|when|where|why|how(?! to\b)|is|are|am|do(?= (?:i|you|we|they|people|all|any|most)\b)|does|did|can|could|should|would|was|were|may|shall)\b/i;
+function tidySentence(s) {
+  let t = s.trim(), was, asked = false;
   do {
     was = t; t = t.replace(HELLO, '');
-    const rest = t.replace(ASKED, ''); if (rest !== t && (doable(rest) || HELLO.test(rest))) { t = rest; asked = true; } // "Can you freeze rice?" is a real question
+    const rest = t.replace(ASKED, ''); if (rest !== t && (ACTS.some(([, re]) => re.test(rest)) || /^(?:help|reply|respond|answer|please|pls)\b/i.test(rest))) { t = rest; asked = true; } // "Can you freeze rice?" is a real question
   } while (t !== was && t);
-  if (!t) return s.trim();
-  if (alone) {
-    t = t.replace(/[ ,]+(?:please|pls|plz|thanks|thank you|thx|cheers)(?: in advance)?([.!?]*)$/i, '$1').replace(/^help me to /i, 'help me ');
-    t = t.replace(/^tl;? ?dr(?: of| for|:)? /i, 'summarise ');
-  }
-  // What people say about themselves is never turned into a request: "I want to …" stays exactly that. Only "I need a cover letter"
-  // becomes "Write a cover letter", and only when the thing is one that can be written, planned or built.
-  let whole = t; if (alone) t = t.replace(/^(?:i(?:'d| would) like|i want|i need|i'm looking for|i am looking for|looking for|we need|we want) (?=(?:an?|some|the|\d+)\b)/i, '');
-  const first = t.match(/^[a-z]+/i)?.[0] || '', slip = first.toLowerCase(), mended = mend(slip) === slip ? slip : VERBS.filter(v => v[0] === slip[0]).sort((a, b) => distance(a, slip) - distance(b, slip))[0];
-  if (mended !== slip && !doable(t) && !/(?:ed|ing|s)$/i.test(first)) { if (whole === t) whole = mended + t.slice(first.length); t = mended + t.slice(first.length); }
-  // "wedding speech for my friend" names the thing and not the action.
-  if (alone && !/[?!]$/.test(t) && !/\bmyself\b/i.test(t) && !doable(t) && !(QUESTION.test(t) && !/^how to\b/i.test(t)) && !/^(?:i|i'm|i've|we|he|she|they|it|it's|there|there's|my|our|someone|nobody|if|when|because)\b/i.test(t)) {
-    const np = nounPhrase(t), kind = thing(np), statement = /\b(?:is|are|was|were|got|has|have|keeps?|went|does|did|can|will|gives?|won't|isn't|says?|told|wants?|or|vs\.?|versus)\b|\s(?:my|me|our|the|his|her|your|him|them|us|it)\b/i.test(np); // "bank blocked my card" tells what happened
-    const verb = /^how to\b/i.test(t) ? 'explain' : statement || !np || /:/.test(np) ? '' : { write: kind === 'text' ? 'write' : '', ideas: kind === 'names' ? 'suggest' : '', plan: kind === 'plan' ? 'make' : kind === 'event' ? 'plan' : '', code: kind === 'build' ? 'build' : kind === 'code' ? 'write' : '', teach: kind === 'learn' ? 'create' : '' }[type] || '';
-    if (verb) {
-      const word = np.split(' ')[0], known = /^[A-Z][a-z]+$/.test(word) && Object.values(THINGS).some(re => { const m = [...np.matchAll(re)][0]; return m && m.index === 0; }), body = known || /^How\b/.test(t) || SETTLED.test(t) ? t[0].toLowerCase() + t.slice(1) : t;
-      const many = /[^s]s$/i.test(np), bare = /^how to\b/i.test(t) || many || UNCOUNTED.test(np) || (SETTLED.test(t) && !/^(?:\d+|two|three|four|five|six|seven|eight|nine|ten|twelve|twenty)\b/i.test(t)); // "10 question quiz" is one quiz
-      named = true; t = `${verb} ${bare ? '' : /^(?:[aeio]|u(?!ni|se|k\b))/i.test(body) ? 'an ' : 'a '}${body}`;
-    }
-  }
-  if (t !== whole && !named) t = whole;
+  t = (t || s.trim()).replace(/[ ,]+(?:please|pls|plz|thanks|thank you|thx|cheers)(?: in advance)?([.!?]*)$/i, '$1').replace(/^help me to /i, 'help me ');
   if (!/["“”]/.test(t)) t = t.replace(/(^|[ (])i(?=['’ ,?!]|$)/g, '$1I');
   if (!/^[a-z]+[A-Z]/.test(t)) t = t.replace(/^[a-z]/, m => m.toUpperCase()); // iPhone keeps its small i
   if (asked) t = t.replace(/\?$/, '.');
   return /[.!?…]["”')\]]?$/.test(t) ? t : t.replace(/[,:;–-]+$/, '') + (QUESTION.test(t) && !asked && !/:/.test(t) ? '?' : '.');
 }
-function clearSentence(goal, type, details = []) {
+function clearSentence(goal, details = []) {
   const g = clean(goal), add = details.length ? ` (${details.map(d => d.replace(/\s+/g, ' ').replace(/[.;]+$/, '')).map(d => d[0].toLowerCase() + d.slice(1)).join('; ')})` : '';
-  const free = g.replace(/\{\{[^{}]+\}\}/g, '');
-  if (!g || /\n|[{}<>=\\`]|=>/.test(free) || words(g) > 60) return g + (add ? `${/\n/.test(g) ? '\n' : ''}${add}` : '');
+  if (!g || /\n|[{}<>=\\`]|=>/.test(g.replace(/\{\{[^{}]+\}\}/g, '')) || words(g) > 60) return g + (add ? `${/\n/.test(g) ? '\n' : ''}${add}` : '');
   let t = g.replace(/[ \t]+/g, ' ');
   if (!/["“”]/.test(t)) { t = t.replace(/[’‘]/g, "'"); for (const [a, b] of SLIPS) t = t.replace(a, b); }
-  const parts = t.split(/(?<=[.!?]["”']?)\s+(?=\S)/), out = parts.map(s => clearOne(s, type, parts.length === 1)).join(' ');
+  const out = t.split(/(?<=[.!?]["”']?)\s+(?=\S)/).map(tidySentence).join(' ');
   return add ? out.replace(/([.!?…]?)$/, (m, end) => `${add}${end || '.'}`) : out;
-}
-// A rephrase by a model: still one sentence, with every number, name in brackets and quotation, and with nothing that was not asked for.
-function badSentence(before, after) {
-  const facts = s => s.match(/\{\{[^{}]+\}\}|"[^"]+"|“[^”]+”|https?:\S+|\d[\d.,:/]*\d|\d/g) || [], lost = facts(before).find(x => !after.includes(x)), extra = (after.match(/\d[\d.,:/]*\d|\d/g) || []).find(x => !before.includes(x));
-  if (!after || /\n/.test(after) || /[.!?]["”']?\s+[A-Z]/.test(after.replace(/\b(?:e\.g|i\.e|Dr|Mr|Mrs|Ms|St|vs|No)\./g, ''))) return 'is not one sentence';
-  if (words(after) > Math.max(30, words(before) * 2)) return 'is much longer than your request';
-  if (/^(?:you are|act as|as an? )/i.test(after)) return 'added a role, which belongs to another prompt type';
-  if (lost) return `left out ${lost}`;
-  return extra ? `added ${extra}, which you did not give` : '';
 }
