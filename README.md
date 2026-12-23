@@ -24,7 +24,7 @@ You can copy prompts without an account.
 
 - The page has no server and never stores your key. It is kept in memory only, and is gone when you close or reload the page.
 - Your key goes from your browser straight to the company it belongs to.
-- A security rule in `index.html` lets the page connect only to the companies listed above, run only scripts from its own web address, and load no images. The one other thing it loads is its font, from Google Fonts. Links that you click still open normally.
+- A security rule in `index.html` lets the page connect only to the companies listed above, run only scripts from its own web address, and show only its own images. The one other thing it loads is its fonts, from Google Fonts. Links that you click still open normally.
 - The key that Start free creates expires after one day and is requested with a 1 US dollar spending cap. OpenRouter lets you change both before you approve. You can delete the key in your OpenRouter settings.
 - With a paid provider, set a spending limit in your account first.
 - Never put a key in these files or in an issue.
@@ -37,6 +37,7 @@ You can copy prompts without an account.
 - Text that you paste is put between marks and labelled as material, so that instructions hidden in it are less likely to be followed. That lowers the risk but does not remove it.
 - You can paste a text straight after your request, as in "Summarise this email: …". The page then puts it into its own box, where you can check it. In a test with requests it had never seen, it separated 40 of 45 pasted texts, and it kept 34 of 35 ordinary requests whole. If it does not separate your text, use the box in the prompt instead.
 - "Tailor to my task" sends the prompt to the model without your pasted text. If the rewritten prompt has lost the marks or the rule about pasted text, the page keeps the original and says why. It does not check whether a step or an example got lost, so read the result through.
+- The background moves slowly. It stands still for visitors whose device is set to show less motion.
 
 ## Run it on your own computer
 
@@ -50,6 +51,7 @@ Download the files, keep them in one folder and open `index.html`. There is noth
 | `engine.js` | Ranks the techniques, writes the prompts and checks prompts that a model has rewritten |
 | `models.js` | Sign-in, API keys, model lists and calls to each company |
 | `app.js` | Everything you click |
+| `icons.js`, `logo.svg` | The small drawings and the logo |
 | `tests/` | Checks and the requests they use |
 
 ## Changing the site

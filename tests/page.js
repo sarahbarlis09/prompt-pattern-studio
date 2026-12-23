@@ -23,6 +23,12 @@ async function checkPage() {
       if (/emergenc|crisis|in danger|hotline/i.test($('#results').innerText)) bad.push(`${k}, ${typed}: text about emergencies`);
     }
   }
+  // The three example cards on the home page each start one of their own examples, and every prompt type has its own icon.
+  const icons = [...d.querySelectorAll('.box > .icon path')].map(p => p.getAttribute('d')); if (icons.length !== TECH.length || icons.some(p => !/^M/.test(p)) || new Set(icons).size !== icons.length) bad.push('a prompt type has no icon of its own');
+  for (const [set, list] of Object.entries(EXAMPLE_SETS)) {
+    $('#logo').click(); if (!await until(() => $('#results').hidden && $('#q').value === '', 'going back to the home page')) break;
+    $(`[data-example="${set}"]`).click(); if (!list.includes($('#q').value) || $('#results').hidden || !$('.hit .best')) bad.push(`the ${set} card does not start its example`);
+  }
   done.kinds = `${kinds} results, all ${Object.keys(TYPES).length} kinds of task`;
 
   // 2. Text pasted into the search bar: what the visitor sees, and what is sent when they press Run.

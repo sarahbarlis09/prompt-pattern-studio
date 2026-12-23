@@ -513,14 +513,24 @@ const VAGUE = {
 
 const BLANK = { goal: '', type: 'auto', f: {}, role: '', audience: '', source: '', constraints: '', format: '', length: '', tone: '', success: '', ex: [], bad: '', badwhy: '', stakes: 'mid', budget: 'mid', reuse: 'once', tools: 'no', model: 'any', syntax: 'xml', split: false, notes: true, stack: null };
 
-const EXAMPLES = [
-  'Plan a birthday party for 30 people with a budget of Rs 20,000',
-  'Explain compound interest to a beginner who is not good at maths',
-  'Compare Blue-Green, Canary and Rolling deployment for a high-traffic website',
-  'Write a reply to a customer whose order arrived broken',
-  'Review my Python code and find the bugs',
-  'Shortlist the best CVs for a customer support lead',
-  'Measure exactly 4 litres of water with a 5-litre jug and a 3-litre jug',
-  'Sort customer support messages by urgency',
-  'Summarise a 20-page report for my manager',
-];
+// One set for each card on the home page. A click picks one of them.
+const EXAMPLE_SETS = {
+  coding: [
+    'Review my Python code and find the bugs',
+    'Write a Python function that removes duplicate rows from a CSV file',
+    'Write unit tests for my login function',
+  ],
+  reasoning: [
+    'Measure exactly 4 litres of water with a 5-litre jug and a 3-litre jug',
+    'Compare Blue-Green, Canary and Rolling deployment for a high-traffic website',
+    'Plan a birthday party for 30 people with a budget of Rs 20,000',
+    'Explain compound interest to a beginner who is not good at maths',
+  ],
+  automation: [
+    'Sort customer support messages by urgency',
+    'Shortlist the best CVs for a customer support lead',
+    'Write a reply to a customer whose order arrived broken',
+    'Summarise a 20-page report for my manager',
+  ],
+};
+const EXAMPLES = Object.values(EXAMPLE_SETS).flat();

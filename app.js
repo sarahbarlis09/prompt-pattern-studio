@@ -4,7 +4,7 @@ const esc = s => String(s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;'
 const FIRST = 6; // suggestions shown before "Show all"
 
 let st = { q: '', type: 'auto', f: {}, audience: '', constraints: '', open: null, all: false, details: false, home: true };
-let hits = [], tailored = {}, fills = {}, runs = {}, note = {}, busy = null, lastExample = -1, fieldsFor = '', now = null, cut = null, mark = '';
+let hits = [], tailored = {}, fills = {}, runs = {}, note = {}, busy = null, lastExample = '', fieldsFor = '', now = null, cut = null, mark = '';
 const newMark = () => { mark = Array.from(crypto.getRandomValues(new Uint8Array(5)), n => 'abcdefghjkmnpqrstuvwxyz23456789'[n % 31]).join(''); };
 
 $('type').innerHTML = Object.entries(TYPES).map(([k, t]) => `<option value="${k}">${esc(t.n[0].toLowerCase() + t.n.slice(1))}</option>`).join('');
@@ -59,8 +59,8 @@ function card(h) {
   const need = open ? openGaps(h) : [];
   const key = [marks && `Highlighted: what ${h.t.n} adds.`, need.some(g => !typed(g).trim()) && 'Red: fill this in below.'].filter(Boolean).join(' ');
   return `<article class="hit ${h.weak ? 'weak' : ''}" data-hit="${h.id}">
-    <div class="head"><h2><button type="button" data-open="${h.id}" aria-expanded="${open}">${esc(h.t.n)}</button>${h.best ? '<span>Best fit</span>' : ''}</h2><button type="button" class="copy" data-copy="${h.id}">${many ? `Copy all ${h.prompts.length}` : 'Copy'}</button></div>
-    <p class="why">${esc(h.why)}${h.t.add ? ` <b>${esc(h.t.add)}</b>` : ''}</p>
+    <div class="head"><h2><button type="button" data-open="${h.id}" aria-expanded="${open}">${esc(h.t.n)}</button>${h.best ? `<span class="best">Best fit${icon('star', 'solid')}</span>` : ''}</h2><button type="button" class="copy" data-copy="${h.id}">${icon('copy')}<span>${many ? `Copy all ${h.prompts.length}` : 'Copy'}</span></button></div>
+    <div class="box">${icon(h.id, h.id === 'zero' ? 'solid' : '')}<div class="text"><p class="why">${esc(h.why)}${h.t.add ? ` <b>${esc(h.t.add)}</b>` : ''}</p>
     ${open ? `<div class="full">${h.prompts.map((p, i) => `${many ? `<div class="part"><span>${esc(p.title)}. ${esc(p.when)}.</span><button type="button" class="link" data-copy="${h.id}" data-i="${i}">Copy</button></div>` : ''}<pre>${body(h, i)}</pre>`).join('')}
       ${key ? `<p class="key">${esc(key)}</p>` : ''}
       ${explainMarks(raw(h).join('\n'))}
@@ -68,9 +68,9 @@ function card(h) {
       ${runBar(h)}
       <div class="answers">${(runs[h.id] || []).map((a, n) => answer(h, a, n)).join('')}</div>
       <ul class="notes">${h.t.tips.map(x => `<li>${esc(x)}</li>`).join('')}<li>Usual mistake: ${esc(h.t.slip[0].toLowerCase() === 'a' || /^["“]|^JSON/.test(h.t.slip) ? h.t.slip : h.t.slip[0].toLowerCase() + h.t.slip.slice(1))}</li>${h.t.src ? `<li>Research: <a href="https://arxiv.org/abs/${h.t.src[1]}">${esc(h.t.src[0])}</a>${h.t.src[2] ? `. ${esc(h.t.src[2])}` : ''}</li>` : ''}</ul>
-      <button type="button" class="link" data-open="${h.id}">Close</button></div>`
-    : `<p class="snip">${shown(snippet(h))}</p><button type="button" class="link" data-open="${h.id}" aria-label="See the full ${esc(h.t.n)} prompt">See full prompt</button>`}
-  </article>`;
+      <button type="button" class="link" data-open="${h.id}">Close${icon('up', 'small')}</button></div>`
+    : `<p class="snip">${shown(snippet(h))}</p><button type="button" class="link" data-open="${h.id}" aria-label="See the full ${esc(h.t.n)} prompt">See full prompt${icon('down', 'small')}</button>`}
+  </div></div></article>`;
 }
 function options() {
   const by = {}; for (const m of allModels()) (by[m.group] ||= []).push(m);
@@ -91,7 +91,7 @@ const answer = (h, a, n) => `<section class="answer"><div class="part"><span>${e
 
 function drawModel() {
   const m = findModel(current), b = $('modelbtn');
-  b.hidden = HOSTED; b.textContent = m ? m.n.replace(/^[^:]+: /, '').replace(/,.*/, '') : 'Choose a model'; b.title = m ? `${m.n}, ${providerOf(current)}` : '';
+  b.hidden = HOSTED; b.querySelector('span').textContent = m ? m.n.replace(/^[^:]+: /, '').replace(/,.*/, '') : 'Choose a model'; b.title = m ? `${m.n}, ${providerOf(current)}` : '';
   $('pick').hidden = !m; $('model').innerHTML = options();
 }
 const count = n => `${n} ${n === 1 ? 'model' : 'models'}`;
@@ -115,7 +115,7 @@ function draw() {
 }
 function drawFields(type) {
   $('details').hidden = !st.details;
-  $('more-details').textContent = st.details ? 'Hide details' : 'Add details';
+  $('more-details').querySelector('span').textContent = st.details ? 'Hide details' : 'Add details';
   $('more-details').setAttribute('aria-expanded', st.details);
   if (fieldsFor === type) return;
   fieldsFor = type;
@@ -136,7 +136,7 @@ function submit() {
 function goHome() { st = { ...st, q: '', audience: '', constraints: '', details: false, home: true }; $('q').value = ''; draw(); $('q').focus(); }
 $('search').addEventListener('submit', e => { e.preventDefault(); submit(); });
 $('q').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); submit(); } });
-$('example').onclick = () => { let n; do n = Math.floor(Math.random() * EXAMPLES.length); while (n === lastExample); lastExample = n; $('q').value = EXAMPLES[n]; submit(); };
+document.querySelectorAll('[data-example]').forEach(b => { b.onclick = () => { const left = EXAMPLE_SETS[b.dataset.example].filter(x => x !== lastExample); lastExample = $('q').value = left[Math.floor(Math.random() * left.length)]; submit(); }; });
 $('logo').onclick = () => { if (st.home) return; if (location.hash === '#prompts') location.hash = ''; goHome(); };
 addEventListener('hashchange', () => { if (location.hash !== '#prompts' && !st.home) goHome(); });
 $('type').onchange = e => { st.type = e.target.value; st.open = null; changed(); draw(); };
@@ -151,12 +151,12 @@ async function copy(btn, text) {
   let ok = true;
   try { await navigator.clipboard.writeText(text); }
   catch { const a = document.createElement('textarea'); a.value = text; a.style.cssText = 'position:fixed;opacity:0'; document.body.append(a); a.select(); ok = document.execCommand('copy'); a.remove(); }
-  const old = btn.dataset.label || (btn.dataset.label = btn.textContent);
-  btn.textContent = ok ? 'Copied' : 'Copying is blocked'; setTimeout(() => { btn.textContent = old; }, 1600);
+  const label = btn.querySelector('span') || btn, old = btn.dataset.label || (btn.dataset.label = label.textContent);
+  label.textContent = ok ? 'Copied' : 'Copying is blocked'; setTimeout(() => { label.textContent = old; }, 1600);
 }
 $('list').addEventListener('click', e => {
   const b = e.target.closest('button'), d = b && b.dataset; if (!b) return;
-  if (d.open) { st.open = st.open === d.open ? null : d.open; draw(); const n = document.querySelector(`[data-hit="${d.open}"]`); n.querySelector('h2 button').focus({ preventScroll: true }); if (n.getBoundingClientRect().top < 0) n.scrollIntoView(); }
+  if (d.open) { st.open = st.open === d.open ? null : d.open; draw(); const n = document.querySelector(`[data-hit="${d.open}"]`); n.querySelector('h2 button').focus({ preventScroll: true }); if (n.getBoundingClientRect().top < document.querySelector('header').offsetHeight) n.scrollIntoView(); }
   else if (d.copy) { const h = hits.find(x => x.id === d.copy); copy(b, d.i ? copies(h)[+d.i] : joined(h)); }
   else if (d.tailor) tailor(hits.find(x => x.id === d.tailor));
   else if (d.run) run(hits.find(x => x.id === d.run));
