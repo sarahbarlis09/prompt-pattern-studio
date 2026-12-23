@@ -106,7 +106,7 @@ async function startSignIn(resume) {
   if (!box('sessionStorage', 'pps-signin', { verifier, state, resume })) throw new ApiError(0, 'This browser blocks the storage that sign-in needs. Allow it for this page, or paste an API key instead.');
   const challenge = b64(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
   // A spending cap and an end date, in case the account has credits or the key is left behind.
-  location.assign('https://openrouter.ai/auth?' + new URLSearchParams({ callback_url: location.origin + location.pathname, code_challenge: challenge, code_challenge_method: 'S256', state, key_label: 'Prompt pattern studio', limit: '1', expiration: '1-day' }));
+  location.assign('https://openrouter.ai/auth?' + new URLSearchParams({ callback_url: location.origin + location.pathname, code_challenge: challenge, code_challenge_method: 'S256', state, key_label: 'Prompt Pattern Studio', limit: '1', expiration: '1-day' }));
 }
 // Runs once at load. Takes the one-time code out of the address bar straight away.
 function returnFromSignIn() {

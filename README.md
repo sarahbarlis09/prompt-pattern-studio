@@ -1,4 +1,4 @@
-# Prompt pattern studio
+# Prompt Pattern Studio
 
 Type what you want an AI to do. Get ready-to-use prompts, one per prompting technique, best fit first.
 
